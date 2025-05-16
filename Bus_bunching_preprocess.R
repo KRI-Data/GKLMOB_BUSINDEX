@@ -22,6 +22,6 @@ gtfs_rt[, shift_id := 1 + cumsum(start_time_sec != shift(start_time_sec, type = 
 gtfs_rt[, gps_id := seq_len(.N), by = .(route_id, vehicle_id, shift_id)]
 
 # 'start_time_sec': Convert 'start_time' to total seconds since 00:00:00 (military time).
-# 'shift_id': Within each (route_id, vehicle_id) group,identify distinct by assign an increasing number 
+# 'shift_id': Within each (route_id, vehicle_id) group,identify distinct shift by assign an increasing number 
 # each time 'start_time_sec' changes.
 # 'gps_id': Assign a sequential row number within each (route_id, vehicle_id, shift_id) group.
