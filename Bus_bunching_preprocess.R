@@ -251,7 +251,7 @@ process_route_all_shifts <- function(route_to_run, gtfs_rt, bus.stop) {
 # Chunked Processing by Route (one folder per route)
 
 # Define main output directory
-main_output_dir <- "/Users/kelvinlingshyanseng/Desktop/Bus Bunching Study/Output/Processed data/April"
+main_output_dir <- "Output/Processed data/April/Rapid KL"
 dir.create(main_output_dir, showWarnings = FALSE, recursive = TRUE)
 
 # Get all valid route IDs present in both bus.stop and gtfs_rt
@@ -270,10 +270,15 @@ for (route in filtered_routes) {
   
   # Save results inside the route folder
   if (nrow(result_dt) > 0) {
-    output_file <- file.path(route_folder, paste0("route_", route, "_2025_05_02.csv"))
+    output_file <- file.path(route_folder, paste0("route_", route, "_2025_04_02.csv"))
     fwrite(result_dt, output_file)
     message(sprintf("✅ Saved to: %s\n", output_file))
   } else {
     message("⚠️ No valid results for this route.\n")
   }
 }
+
+#  Stop timer and report
+end_time <- Sys.time()
+elapsed_time <- end_time - start_time
+message(sprintf("🎉 All routes processed in %s minutes", round(elapsed_time, 2)))
