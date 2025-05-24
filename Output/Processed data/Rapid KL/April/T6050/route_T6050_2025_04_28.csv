@@ -1,0 +1,4 @@
+route_id,vehicle_id,shift_id,stop_id,local_min_gps_id,local_min_distance
+T6050,WC1784M,1,1,44,83.693079109591
+T6050,WC1784M,3,1,38,179.385907440177
+T6050,WC1784M,4,1,35,242.288077236075

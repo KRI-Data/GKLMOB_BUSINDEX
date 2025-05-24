@@ -1,0 +1,4 @@
+route_id,vehicle_id,shift_id,stop_id,local_min_gps_id,local_min_distance
+U1910,WUX5671,1,1,111,37.3619127566619
+U1910,WWD2491,1,1,142,99.4120658909233
+U1910,WWD2491,3,1,115,135.631203518193

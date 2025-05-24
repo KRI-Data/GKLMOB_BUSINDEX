@@ -1,0 +1,3 @@
+route_id,vehicle_id,shift_id,stop_id,local_min_gps_id,local_min_distance
+S0060,WB7005V,1,1,130,15.4839558587258
+S0060,WQA3655,2,1,204,22.2213737540424
