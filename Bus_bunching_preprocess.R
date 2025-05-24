@@ -207,3 +207,43 @@ process_shift_data <- function(route_data, bus_stop_data) {
 
 # Remark: As time moves forward, this function slices the data starting from the previously found local minimum row (including it), 
 #         ensuring sequential detection without overlap.
+
+process_route_all_shifts <- function(route_to_run, gtfs_rt, bus.stop) {
+  # Filter relevant bus stops for this route
+  filtered_bus_stops <- bus.stop[route_id == route_to_run]
+  
+  # Initialize result list
+  all_results <- list()
+  
+  # Loop through each unique vehicle_id for the selected route
+  for (vehicle_to_run in unique(gtfs_rt[route_id == route_to_run]$vehicle_id)) {
+    
+    # Filter data for this route and vehicle
+    filtered_data <- gtfs_rt[route_id == route_to_run & vehicle_id == vehicle_to_run]
+    
+    # Loop through each unique shift_id for this vehicle
+    for (shift_to_run in unique(filtered_data$shift_id)) {
+      
+      # Filter data for this shift
+      subset_data <- filtered_data[shift_id == shift_to_run]
+      
+      # Process the data
+      result <- process_shift_data(
+        route_data = subset_data,
+        bus_stop_data = filtered_bus_stops
+      )
+      
+      # Append non-null results
+      if (!is.null(result)) {
+        all_results[[length(all_results) + 1]] <- result
+      }
+    }
+  }
+  
+  # Combine all collected results into one data.table
+  final_result <- rbindlist(all_results, fill = TRUE)
+  
+  return(final_result)
+}
+
+# Remark: This function processes the entire dataset corresponding to a specific route.
