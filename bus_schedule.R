@@ -67,3 +67,15 @@ trip_durations <- stop_times %>%
   arrange(route_id, start_time) %>%
   group_by(route_id) %>%
   ungroup()
+
+# Classify peak group
+trip_durations <- trip_durations %>%
+  mutate(
+    hour = hour(start_time),
+    peak_group = case_when(
+      hour >= 6 & hour <= 9 ~ "1",      # Morning Peak
+      hour >= 17 & hour <= 20 ~ "2",    # Evening Peak
+      TRUE ~ "3"                       # Non-Peak
+    )
+  ) %>%
+  select(-hour)
