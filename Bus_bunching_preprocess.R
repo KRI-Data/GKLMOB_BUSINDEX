@@ -247,3 +247,33 @@ process_route_all_shifts <- function(route_to_run, gtfs_rt, bus.stop) {
 }
 
 # Remark: This function processes the entire dataset corresponding to a specific route.
+
+# Chunked Processing by Route (one folder per route)
+
+# Define main output directory
+main_output_dir <- "/Users/kelvinlingshyanseng/Desktop/Bus Bunching Study/Output/Processed data/April"
+dir.create(main_output_dir, showWarnings = FALSE, recursive = TRUE)
+
+# Get all valid route IDs present in both bus.stop and gtfs_rt
+filtered_routes <- intersect(unique(bus.stop$route_id), unique(gtfs_rt$route_id))
+
+# Loop through each valid route
+for (route in filtered_routes) {
+  message(sprintf("🚍 Processing route: %s", route))
+  
+  # Create route-specific subfolder
+  route_folder <- file.path(main_output_dir, route)
+  dir.create(route_folder, showWarnings = FALSE, recursive = TRUE)
+  
+  # Run the processing function
+  result_dt <- process_route_all_shifts(route, gtfs_rt, bus.stop)
+  
+  # Save results inside the route folder
+  if (nrow(result_dt) > 0) {
+    output_file <- file.path(route_folder, paste0("route_", route, "_2025_05_02.csv"))
+    fwrite(result_dt, output_file)
+    message(sprintf("✅ Saved to: %s\n", output_file))
+  } else {
+    message("⚠️ No valid results for this route.\n")
+  }
+}
