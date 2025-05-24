@@ -173,3 +173,9 @@ trip_summary_table <- select_trip_summary(trip_durations)
 
 # Ensure trip_summary_table is data table
 trip_summary_table <- setDT(trip_summary_table)
+
+# Filter stop_times using keys from trip_summary_table
+filtered_stop_times <- stop_times[trip_summary_table, on = .(route_id, trip_index), nomatch = 0]
+
+filtered_stop_times <- filtered_stop_times %>%
+  select(route_id, trip_index, stop_name, stop_id, stop_lat,stop_lon, stop_sequence, adjusted_stop_sequence, arrival_time, peak_group)
