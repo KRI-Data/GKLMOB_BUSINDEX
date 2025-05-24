@@ -179,3 +179,13 @@ filtered_stop_times <- stop_times[trip_summary_table, on = .(route_id, trip_inde
 
 filtered_stop_times <- filtered_stop_times %>%
   select(route_id, trip_index, stop_name, stop_id, stop_lat,stop_lon, stop_sequence, adjusted_stop_sequence, arrival_time, peak_group)
+
+# Set path
+output_dir <- "Augmented Schedule"
+output_file <- file.path(output_dir, "Augmented Schedule.csv")
+
+# Ensure the directory exists
+dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
+
+# Write the file
+fwrite(filtered_stop_times, output_file)
