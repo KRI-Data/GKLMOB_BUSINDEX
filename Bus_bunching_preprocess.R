@@ -49,3 +49,32 @@ bus.stop <- bus.stop[route_id %in% gtfs_rt$route_id,
 bus.stop[, stop_id := seq_len(.N), by = route_id]
 bus.stop <- bus.stop %>%
   select(route_id, stop_name, bus_stop_id, stop_id, stop_lat, stop_lon)
+
+# Compute distances function
+
+compute_distance_matrix <- function(gps_data, bus_coords) {
+  gps_points <- gps_data[, .(latitude, longitude, gps_id)]
+  bus_coords <- bus_coords[, .(stop_lat, stop_lon, stop_id)]
+  
+  distances_matrix <- matrix(NA, nrow = nrow(gps_points), ncol = nrow(bus_coords))
+  
+  for (i in 1:nrow(gps_points)) {
+    gps_lat <- gps_points[i, latitude]
+    gps_lon <- gps_points[i, longitude]
+    distances_matrix[i, ] <- distVincentySphere(
+      cbind(bus_coords$stop_lon, bus_coords$stop_lat), 
+      c(gps_lon, gps_lat)
+    )
+  }
+  
+  distances_dt <- as.data.table(distances_matrix)
+  setnames(distances_dt, as.character(bus_coords$stop_id))
+  
+  # Also return gps_id to maintain association
+  distances_dt[, gps_id := gps_points$gps_id]
+  
+  return(distances_dt)
+}
+
+# Remark: Th function will produce a matrix that shows the distance from the bus to each stop over time. 
+#         Each row represents a time point, and each column represents a bus stop. 
