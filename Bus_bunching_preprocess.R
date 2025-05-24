@@ -132,3 +132,78 @@ find_best_significant_local_min <- function(distances, threshold = 250, max_frac
 }
 
 # Remark: The function selects the earliest time index (row) at which the bus is within the proximity threshold of a bus stop.
+
+process_shift_data <- function(route_data, bus_stop_data) {
+  results <- list()
+  
+  for (route_id in unique(route_data$route_id)) {
+    route_data_subset <- route_data[route_id == route_id] # Filter the gtfs_rt according to route
+    bus_stop_subset <- bus_stop_data[route_id == route_id] # Filter the gtfs_s (bus stop) according to route
+    
+    for (vehicle_id in unique(route_data_subset$vehicle_id)) {
+      bus_data_subset <- route_data_subset[vehicle_id == vehicle_id] # Filter according to bus (vehicle_id)
+      
+      for (shift_id_to_process in unique(bus_data_subset$shift_id)) {
+        subset_data <- bus_data_subset[shift_id == shift_id_to_process][order(gps_id)] # Filter according to shift of the bus
+        
+        # Skip if not enough points to analyze (if the shift is less than 5 minutes, then skip that shift and check the next one)
+        if (nrow(subset_data) < 20) next
+        
+        # Calculate distance matrix: rows = GPS points, columns = bus stops
+        dist_mat <- compute_distance_matrix(subset_data, bus_stop_subset)
+        stop_cols <- setdiff(names(dist_mat), "gps_id")  # stop_ids as column names
+        result_by_column_shift <- list()
+        current_start_index <- 0  # Index pointer for slicing rows
+        
+        for (stop_col in stop_cols) {
+          # Subset distances and gps_ids starting after the last found point
+          distance_vector <- dist_mat[[stop_col]]
+          gps_id_vector <- dist_mat$gps_id
+          
+          remaining_rows <- (current_start_index + 1):nrow(dist_mat)
+          
+          # If less than 3 rows remain, stop finding the local minima for that shift
+          if (length(remaining_rows) < 3) break 
+          
+          # Extract the distances and GPS ids for the current search window
+          distances_to_check <- distance_vector[remaining_rows]
+          gps_ids_to_check <- gps_id_vector[remaining_rows]
+          
+          # Find local minimum in the restricted window
+          min_result <- find_best_significant_local_min(distances_to_check, threshold = 250, max_fraction = 0.75)
+          
+          # Save the found local min info
+          if (!is.na(min_result)) {
+            global_index <- current_start_index + min_result
+            local_min_gps_id <- gps_id_vector[global_index]
+            local_min_distance <- distance_vector[global_index]
+            
+            result_by_column_shift[[stop_col]] <- data.table(
+              route_id = route_id,
+              vehicle_id = vehicle_id,
+              shift_id = shift_id_to_process,
+              stop_id = as.integer(stop_col),
+              local_min_gps_id = local_min_gps_id,
+              local_min_distance = local_min_distance
+            )
+            
+            # Move current_start_index forward to avoid overlapping detections
+            current_start_index <- global_index  
+          } else {
+            next  # No valid local min, skip and processing further stops
+          }
+        }
+        
+        # Combine results for this shift if any found
+        if (length(result_by_column_shift) > 0) {
+          results[[paste(route_id, vehicle_id, shift_id_to_process, sep = "_")]] <- rbindlist(result_by_column_shift)
+        }
+      }
+    }
+  }
+  
+  return(rbindlist(results))
+}
+
+# Remark: As time moves forward, this function slices the data starting from the previously found local minimum row (including it), 
+#         ensuring sequential detection without overlap.
