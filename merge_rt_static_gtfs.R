@@ -5,8 +5,11 @@ library(readxl)
 library(dplyr)
 library(tidyr)
 
+# Start timer
+start_time <- Sys.time()
+
 # Load GTFS_RT
-gtfs_rt <- fread('/Users/kelvinlingshyanseng/Desktop/Bus Bunching Study/Raw Data/bus_positions_2025_05-02.csv')
+gtfs_rt <- fread('GTFS/GTFS_RT/bus_positions_2025_04-02.csv')
 gtfs_rt <- gtfs_rt[, start_time_sec := hour(hms(start_time)) * 3600 +
                      minute(hms(start_time)) * 60 +
                      second(hms(start_time))]
@@ -17,10 +20,10 @@ gtfs_rt[, shift_id := 1 + cumsum(start_time_sec != shift(start_time_sec, type = 
 gtfs_rt[, gps_id := seq_len(.N), by = .(route_id, vehicle_id, shift_id)]
 
 # Load GTFS static data
-bus.stop <- fread('/Users/kelvinlingshyanseng/Desktop/Bus Bunching Study/Bus Stop/bus_lanes_to_bus_stop_locs.csv')
-routes <- fread('/Users/kelvinlingshyanseng/Desktop/Bus Bunching Study/Route/routes.txt', sep = ",")
-stop_id <- fread('/Users/kelvinlingshyanseng/Desktop/Bus Bunching Study/Bus Stop/stops.txt', sep = ",")
-bus.stop.sequence <- fread('/Users/kelvinlingshyanseng/Desktop/Bus Bunching Study/Bus Stop/stop_times.txt', sep = ",")
+bus.stop <- fread('GTFS/GTFS_S/bus_lanes_to_bus_stop_locs.csv')
+routes <- fread('GTFS/GTFS_S/routes.txt', sep = ",")
+stop_id <- fread('GTFS/GTFS_S/stops.txt', sep = ",")
+bus.stop.sequence <- fread('GTFS/GTFS_S//stop_times.txt', sep = ",")
 
 # Add more information on bus.stop with route_id and stop_id using joins on route_short_name and stop_name
 # Select relevant columns
@@ -42,14 +45,14 @@ bus.stop <- bus.stop %>%
 routes <- unique(bus.stop$route_id)
 
 # Set base folders
-processed_base_folder <- "/Users/kelvinlingshyanseng/Desktop/Bus Bunching Study/Output/Processed data/April/"
-output_base_folder <- "/Users/kelvinlingshyanseng/Desktop/Bus Bunching Study/Output/Final Matched Data/April/"
+processed_base_folder <- "Output/Processed data/Rapid KL/April/"
+output_base_folder <- "Output/Final Matched Data/Rapid KL/April/"
 
 # Create output base folder if not exist
 dir.create(output_base_folder, showWarnings = FALSE, recursive = TRUE)
 
 # Set specified date
-specified_date <- "2025_05_02"
+specified_date <- "2025_04_02"
 
 for (r in routes) {
   
@@ -113,3 +116,8 @@ for (r in routes) {
   # Progress indicator
   message(paste("✅ Done processing route:", r))
 }
+
+# Stop timer and report
+end_time <- Sys.time()
+elapsed_time <- end_time - start_time
+message(sprintf("🎉 All routes processed in %s seconds", elapsed_time))
