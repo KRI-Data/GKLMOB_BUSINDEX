@@ -47,3 +47,23 @@ stop_times <- stop_times %>%
   ungroup()
 
 stop_times <- setDT(stop_times)
+
+# Ensure trip_index is integer and arrival_time is POSIXct
+stop_times <- stop_times %>%
+  mutate(
+    arrival_time = as.POSIXct(arrival_time, format = "%H:%M:%S", tz = "UTC"),
+    trip_index = as.integer(trip_index)
+  )
+
+# Compute trip durations and assign normalised_trip
+trip_durations <- stop_times %>%
+  group_by(route_id, trip_index) %>%
+  summarise(
+    start_time = min(arrival_time, na.rm = TRUE),
+    end_time = max(arrival_time, na.rm = TRUE),
+    trip_duration_sec = as.numeric(difftime(end_time, start_time, units = "secs")),
+    .groups = "drop"
+  ) %>%
+  arrange(route_id, start_time) %>%
+  group_by(route_id) %>%
+  ungroup()
