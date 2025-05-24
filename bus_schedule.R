@@ -168,3 +168,8 @@ select_trip_summary <- function(data) {
   final_summary <- bind_rows(result_list)
   return(final_summary)
 }
+
+trip_summary_table <- select_trip_summary(trip_durations)
+
+# Ensure trip_summary_table is data table
+trip_summary_table <- setDT(trip_summary_table)
