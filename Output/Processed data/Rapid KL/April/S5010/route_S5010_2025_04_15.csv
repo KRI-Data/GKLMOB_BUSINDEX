@@ -1,0 +1,3 @@
+route_id,vehicle_id,shift_id,stop_id,local_min_gps_id,local_min_distance
+S5010,CDH8332,114,1,1,134.052313209814
+S5010,CDH8332,114,2,4,11.9743414169107
