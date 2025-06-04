@@ -414,3 +414,77 @@ delay_stats <- all_differences[, .(
 ), by = .(route_id, date)][order(route_id, date)]
 
 delay_stats <- setDT(delay_stats)
+
+# Ternary plot for each day
+# Get all unique dates in order
+all_dates <- sort(unique(delay_stats$date))
+date_lookup <- data.table(index = seq_along(all_dates), date = all_dates)
+
+# Store daily total summaries
+all_summary_points <- list()
+
+for (i in seq_along(all_dates)) {
+  d <- all_dates[i]
+  day_dt <- delay_stats[date == d]
+  
+  # Summarize counts per route by summing frequencies
+  per_route_counts <- day_dt[, .(
+    early = sum(negative_delay_freq, na.rm = TRUE),
+    late = sum(positve_delay_freq, na.rm = TRUE),
+    on_time = sum(on_time_freq, na.rm = TRUE)
+  ), by = route_id]
+  
+  # Calculate per-route ratios
+  per_route_counts[, total := early + late + on_time]
+  per_route_counts[, `:=`(
+    early_freq_ratio = early / total,
+    late_freq_ratio = late / total,
+    on_time_freq_ratio = on_time / total
+  )]
+  
+  # Calculate daily total summary (network-wide)
+  daily_totals <- day_dt[, .(
+    early = sum(negative_delay_freq, na.rm = TRUE),
+    late = sum(positve_delay_freq, na.rm = TRUE),
+    on_time = sum(on_time_freq, na.rm = TRUE)
+  )]
+  
+  daily_totals[, total := early + late + on_time]
+  daily_totals[, `:=`(
+    early_freq_ratio = early / total,
+    late_freq_ratio = late / total,
+    on_time_freq_ratio = on_time / total,
+    day_index = i
+  )]
+  
+  # Save daily total summary
+  all_summary_points[[i]] <- daily_totals
+  
+  # Prepare for plotting
+  per_route_df <- as.data.frame(per_route_counts)
+  daily_totals_df <- as.data.frame(daily_totals)
+  
+  # Plot ternary plot for routes + daily total
+  p <- ggtern(per_route_df, aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio)) +
+    geom_point(aes(color = "Route", shape = "Route"), alpha = 0.7, size = 3, show.legend = TRUE) +
+    geom_point(data = daily_totals_df,
+               aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio,
+                   color = "Daily Summary", shape = "Daily Summary"),
+               size = 4, show.legend = TRUE) +
+    scale_color_manual(name = "Type", values = c("Route" = "#004876", "Daily Summary" = "#FF671B")) +
+    scale_shape_manual(name = "Type", values = c("Route" = 16, "Daily Summary" = 8)) +  # circle and star
+    theme_minimal() +
+    labs(
+      title = paste("Ternary Plot of Delay Ratios (Day", i, "-", d, ")"),
+      T = "Late",
+      L = "Early",
+      R = "On-Time"
+    ) +
+    theme(
+      legend.position = "right",
+      plot.title = element_text(hjust = 0.5)  # centers the title
+    )
+  
+  print(p)
+  
+}
