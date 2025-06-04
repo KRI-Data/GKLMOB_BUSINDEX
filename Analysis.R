@@ -596,3 +596,70 @@ ggplot(plot_data, aes(x = day_label, y = ratio, fill = status)) +
     legend.position = "right"
   ) +
   ggtitle("Daily vs Overall Status Ratios")
+
+# Ternary plot for route
+# Compute total early, late, and on-time counts by route
+route_summary <- delay_stats[, .(
+  early = sum(negative_delay_freq),
+  late = sum(positve_delay_freq),
+  on_time = sum(on_time_freq)
+), by = route_id]
+
+# Compute total and convert to ratios
+route_summary[, total := early + late + on_time]
+route_summary[, `:=`(
+  early_freq_ratio = early / total,
+  late_freq_ratio = late / total,
+  on_time_freq_ratio = on_time / total
+)]
+
+# Compute overall total frequencies across all routes
+overall_route_total <- route_summary[, .(
+  early = sum(early),
+  late = sum(late),
+  on_time = sum(on_time)
+)]
+overall_route_total[, total := early + late + on_time]
+overall_route_total[, `:=`(
+  early_freq_ratio = early / total,
+  late_freq_ratio = late / total,
+  on_time_freq_ratio = on_time / total
+)]
+
+# Convert for plotting
+overall_point <- as.data.frame(overall_route_total)
+
+# Plot
+p_route_ratio <- ggtern() +
+  geom_point(data = route_summary,
+             aes(x = early_freq_ratio,
+                 y = late_freq_ratio,
+                 z = on_time_freq_ratio,
+                 color = "Route",
+                 shape = "Route"),
+             alpha = 0.7,
+             size = 3) +
+  geom_point(data = overall_point,
+             aes(x = early_freq_ratio,
+                 y = late_freq_ratio,
+                 z = on_time_freq_ratio,
+                 color = "Overall",
+                 shape = "Overall"),
+             size = 4) +
+  scale_color_manual(name = "Type",
+                     values = c("Route" = "#004876", "Overall" = "#FF671B")) +
+  scale_shape_manual(name = "Type",
+                     values = c("Route" = 16, "Overall" = 8)) +
+  theme_minimal() +
+  labs(
+    title = "Ternary Plot of Delay Ratios by Route",
+    T = "Late",
+    L = "Early",
+    R = "On-Time"
+  ) +
+  theme(
+    legend.position = "right",
+    plot.title = element_text(hjust = 0.5)
+  )
+
+print(p_route_ratio)
