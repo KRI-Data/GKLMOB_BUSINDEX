@@ -188,3 +188,82 @@ calculate_time_differences <- function(sub_df, schedule) {
     time_delay_ratio = time_delay_ratio
   ))
 }
+
+# Main Execution
+# Load schedule once
+schedule <- fread('Augmented Schedule/Augmented Schedule.csv')
+schedule <- setDT(schedule)
+
+# Base directory for all route folders
+base_dir <- "Output/Final Matched Data/Rapid KL/April"
+
+# Get list of route folders inside base_dir (not recursive)
+route_folders <- list.dirs(path = base_dir, full.names = FALSE, recursive = FALSE)
+
+# Initialize lists to collect all differences and counts per file
+all_differences_list <- list()
+all_counts_list <- list()
+
+for (route in route_folders) {
+  message("Processing route: ", route) # Indicate which route are being processed.
+  
+  folder_path <- file.path(base_dir, route)
+  matched_files <- list.files(folder_path, pattern = "^matched_.*\\.csv$", full.names = TRUE)
+  
+  for (file_path in matched_files) {
+    file_name <- basename(file_path)
+    match_info <- str_match(file_name, "^matched_(.*)_(\\d{4}_\\d{2}_\\d{2})\\.csv$")
+    
+    if (is.na(match_info[1, 2]) || is.na(match_info[1, 3])) next
+    
+    route_id <- match_info[1, 2]
+    date_str <- match_info[1, 3]
+    
+    stop_reference <- fread(file_path) %>%
+      distinct(stop_id, stop_name) %>%
+      arrange(stop_id)
+    
+    processed <- tryCatch({
+      process_file(file_path, stop_reference)
+    }, error = function(e) {
+      message("Error processing file ", file_path, ": ", e$message)
+      return(list(result = NULL, counts = NULL))
+    })
+    
+    result_df <- processed$result
+    counts_df <- processed$counts
+    
+    if (is.null(result_df) || nrow(result_df) == 0) next
+    
+    result_df <- setDT(result_df)
+    
+    differences <- result_df[
+      , calculate_time_differences(.SD, schedule),
+      by = .(vehicle_id, merge_group)
+    ]
+    
+    if (!is.null(differences) && nrow(differences) > 0) {
+      differences <- merge(
+        differences,
+        unique(result_df[, .(vehicle_id, merge_group, date)]),
+        by = c("vehicle_id", "merge_group"),
+        all.x = TRUE
+      )
+      differences$route_id <- route_id
+      all_differences_list[[length(all_differences_list) + 1]] <- differences
+    }
+    
+    # Add route_id and date info to counts and store
+    if (!is.null(counts_df)) {
+      counts_df[, route_id := route_id]
+      counts_df[, date := date_str]
+      all_counts_list[[length(all_counts_list) + 1]] <- counts_df
+    }
+  }
+}
+
+# Combine all differences into one data.table
+all_differences <- rbindlist(all_differences_list, use.names = TRUE, fill = TRUE)
+
+# Combine all counts into one summary table
+all_counts <- rbindlist(all_counts_list, use.names = TRUE, fill = TRUE)
