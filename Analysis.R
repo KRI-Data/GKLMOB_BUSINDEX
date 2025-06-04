@@ -541,3 +541,58 @@ p_month <- ggtern(combined_df, aes(x = early_freq_ratio,
   )
 
 print(p_month)
+
+# stack barplot for each day against the overall
+# Define custom colors for status types
+custom_colors <- c(
+  "Early" = "#555759",     
+  "On Time" = "#FF671B",   
+  "Late" = "#004876"       
+)
+
+
+# Add 'day_label' column: Day 1–21 for daily, 'Overall' for overall row
+combined_df <- combined_df %>%
+  mutate(day_label = c(paste0("Day ", 1:(n() - 1)), "Overall"))
+
+# Pivot to long format
+plot_data <- combined_df %>%
+  pivot_longer(
+    cols = c(early_freq_ratio, late_freq_ratio, on_time_freq_ratio),
+    names_to = "status",
+    values_to = "ratio"
+  ) %>%
+  mutate(
+    status = recode(status,
+                    early_freq_ratio = "Early",
+                    late_freq_ratio = "Late",
+                    on_time_freq_ratio = "On Time"
+    ),
+    day_label = factor(day_label, levels = c(paste0("Day ", 1:21), "Overall"))
+  )
+
+ggplot(plot_data, aes(x = day_label, y = ratio, fill = status)) +
+  geom_bar(stat = "identity", width = 0.4) +
+  geom_text(
+    aes(label = paste0(round(ratio * 100), "%")),
+    position = position_stack(vjust = 0.5),
+    color = "white",
+    size = 3.5,
+    angle = 90,
+    hjust = 0.5
+  ) +
+  scale_fill_manual(values = custom_colors) +
+  labs(fill = "Status") +
+  theme_void() +
+  theme(
+    axis.text.x = element_text(
+      angle = 0,
+      hjust = 0.5,
+      size = 8.5,
+      margin = margin(t = -10)  # Move labels closer to the bars
+    ),
+    axis.line.x = element_line(color = "black"),  # Add x-axis line for reference
+    plot.title = element_text(hjust = 0.5),
+    legend.position = "right"
+  ) +
+  ggtitle("Daily vs Overall Status Ratios")
