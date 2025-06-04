@@ -488,3 +488,56 @@ for (i in seq_along(all_dates)) {
   print(p)
   
 }
+
+# Ternary plot for the month
+# Convert status_ratios to wide format
+overall_ratios <- status_ratios %>%
+  select(status, ratio) %>%
+  pivot_wider(names_from = status, values_from = ratio, values_fill = 0) %>%
+  transmute(
+    early_freq_ratio = Early,
+    late_freq_ratio = Late,
+    on_time_freq_ratio = `On Time`,
+    type = "Overall"
+  )
+
+# Combine all_summary_points into one data frame and add 'type'
+daily_summary_df <- rbindlist(all_summary_points)
+daily_summary_df$type <- "Daily"
+
+# Select only the relevant columns
+daily_summary_df <- daily_summary_df %>%
+  select(early_freq_ratio, late_freq_ratio, on_time_freq_ratio, type)
+
+# Combine both
+combined_df <- bind_rows(daily_summary_df, overall_ratios)
+
+p_month <- ggtern(combined_df, aes(x = early_freq_ratio,
+                                   y = late_freq_ratio,
+                                   z = on_time_freq_ratio,
+                                   color = type,
+                                   shape = type)) +
+  geom_point(size = 3, alpha = 0.8) +
+  scale_shape_manual(
+    name = "Type",
+    values = c("Daily" = 16, "Overall" = 8),
+    labels = c("Daily", "Overall")
+  ) +
+  scale_color_manual(
+    name = "Type",
+    values = c("Daily" = "#FF671B", "Overall" = "#004876"),
+    labels = c("Daily", "Overall")
+  ) +
+  theme_minimal() +
+  labs(
+    title = "Ternary Plot of Delay Ratios (Daily vs Overall)",
+    T = "Late",
+    L = "Early",
+    R = "On-Time"
+  ) +
+  theme(
+    legend.position = "right",
+    plot.title = element_text(hjust = 0.5)
+  )
+
+print(p_month)
