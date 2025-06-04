@@ -51,7 +51,7 @@ process_file <- function(file_path, stop_reference) {
   # Initialize counters
   bad_cycle_count <- 0
   bad_time_count <- 0
-  normal_shift_count <- 0
+  normal_cycle_count <- 0
   
   for (i in seq_len(nrow(unique_shifts))) {
     veh <- unique_shifts$vehicle_id[i]
@@ -79,7 +79,7 @@ process_file <- function(file_path, stop_reference) {
     }
     
     # Normal shift
-    normal_shift_count <- normal_shift_count + 1
+    normal_cycle_count <- normal_cycle_count + 1
     
     joined <- stop_reference %>%
       left_join(sub_df, by = c("stop_id", "stop_name")) %>%
@@ -98,9 +98,9 @@ process_file <- function(file_path, stop_reference) {
   
   # If no valid data after filtering, return NULL and counts
   if (nrow(full_result) == 0) return(list(result = NULL, counts = data.table(
-    bad_shift = bad_cycle_count,
+    bad_cycle = bad_cycle_count,
     bad_time = bad_time_count,
-    normal_shift = normal_shift_count
+    normal_cycle = normal_cycle_count
   )))
   
   # Add start and end info per shift
@@ -148,9 +148,9 @@ process_file <- function(file_path, stop_reference) {
   
   # Return list: processed data and counts of shifts
   counts_df <- data.table(
-    bad_shift = bad_cycle_count,
+    bad_cycle = bad_cycle_count,
     bad_time = bad_time_count,
-    normal_shift = normal_shift_count
+    normal_cycle = normal_cycle_count
   )
   
   return(list(result = full_result, counts = counts_df))
@@ -267,3 +267,43 @@ all_differences <- rbindlist(all_differences_list, use.names = TRUE, fill = TRUE
 
 # Combine all counts into one summary table
 all_counts <- rbindlist(all_counts_list, use.names = TRUE, fill = TRUE)
+
+# Data Visualisation
+
+# Stacked bar plot for bad time, bad shift, and normal shift
+# Sum the counts across all rows
+total_counts <- all_counts[, .(
+  bad_time = sum(bad_time, na.rm = TRUE),
+  bad_cycle = sum(bad_cycle, na.rm = TRUE),
+  normal_cycle = sum(normal_cycle, na.rm = TRUE)
+)]
+
+# Melt the data into long format for ggplot
+plot_data <- melt(total_counts, 
+                  measure.vars = c("bad_time", "bad_cycle", "normal_cycle"),
+                  variable.name = "type", 
+                  value.name = "count")
+
+
+# Replace columns with readable labels
+plot_data[, type := factor(type, levels = c("bad_time","bad_cycle", "normal_cycle"),
+                           labels = c("Bad Time", "Bad Cycle", "Normal Cycle"))]
+
+# Define matching custom colors
+custom_colors <- c(
+  "Bad Cycle" = "#004876",     
+  "Bad Time" = "#555759",   
+  "Normal Cycle" = "#FF671B"       
+)
+
+# Plot
+ggplot(plot_data, aes(x = "", y = count, fill = type)) +
+  geom_bar(stat = "identity", width = 0.4) +
+  geom_text(aes(label = count), 
+            position = position_stack(vjust = 0.5), 
+            color = "white", 
+            size = 3) +
+  scale_fill_manual(values = custom_colors) +
+  labs(fill = "Type") +
+  theme_void() +
+  theme(legend.position = "right")
