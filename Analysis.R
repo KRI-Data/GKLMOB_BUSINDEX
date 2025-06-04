@@ -326,7 +326,7 @@ ggplot(early, aes(x = time_delay)) +
   scale_x_continuous(breaks = seq(-80, 0, by = 5), limits = c(-80, 0)) +             # explicitly set limits
   labs(title = "Histogram of Early Bus Occurrence",
        x = "Time Delay (in minutes)", y = "Occurence") +
-  theme(
+  theme( 
     axis.ticks.length = unit(5, "pt"),
     axis.ticks = element_line(color = "black"),
     axis.line.x = element_line(color = "black"),   # keep x-axis line
@@ -378,3 +378,39 @@ ggplot(all_differences, aes(x = time_delay)) +
     panel.background = element_blank(),
     plot.title = element_text(hjust = 0.5)
   )
+
+# Overall Summary from all_differences
+all_differences <- all_differences %>%
+  mutate(
+    group = case_when(
+      time_delay < 0 ~ "Early",
+      time_delay <= 5 & time_delay >= 0 ~ "On Time",
+      time_delay > 5 ~ "Late"
+    )
+  )
+
+status_ratios <- all_differences %>%
+  group_by(status = group) %>%
+  summarise(count = n()) %>%
+  ungroup() %>%
+  mutate(ratio = count / sum(count))
+
+# data table for early, late, and on-time cycle
+delay_stats <- all_differences[, .(
+  total_trips = .N,
+  peak_1 = sum(peak_group == "1"),
+  peak_2 = sum(peak_group == "2"),
+  peak_3 = sum(peak_group == "3"),
+  negative_delay_freq = sum(time_delay < 0, na.rm = TRUE),
+  positve_delay_freq = sum(time_delay > 5, na.rm = TRUE),
+  on_time_freq = sum(time_delay >= 0 & time_delay <= 5, na.rm = TRUE),
+  early_freq_ratio =  sum(time_delay < 0, na.rm = TRUE)/.N,
+  late_freq_ratio = sum(time_delay > 5, na.rm = TRUE) /.N,
+  on_time_freq_ratio =  sum(time_delay >= 0 & time_delay <= 5, na.rm = TRUE)/.N,
+  mean_delay = mean(time_delay, na.rm = TRUE),
+  median_delay = median(time_delay, na.rm = TRUE),
+  sd_delay = sd(time_delay, na.rm = TRUE),
+  mad_delay = mad(time_delay, constant = 1, na.rm = TRUE)
+), by = .(route_id, date)][order(route_id, date)]
+
+delay_stats <- setDT(delay_stats)
