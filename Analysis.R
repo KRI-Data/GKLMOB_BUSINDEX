@@ -155,3 +155,36 @@ process_file <- function(file_path, stop_reference) {
   
   return(list(result = full_result, counts = counts_df))
 }
+
+# Function to calculate time differences per merge group
+calculate_time_differences <- function(sub_df, schedule) {
+  if (nrow(sub_df) < 2) return(NULL)
+  
+  min_row <- sub_df[which.min(arrival_time)]
+  max_row <- sub_df[which.max(arrival_time)]
+  
+  time_diff <- as.numeric(max_row$arrival_time - min_row$arrival_time, units = "mins")
+  peak_group_id <- get_peak_group(hour(min_row$arrival_time))
+  
+  sub_schedule <- schedule[route_id == min_row$route_id & peak_group == peak_group_id]
+  
+  schedule_min <- sub_schedule[stop_name == min_row$stop_name & stop_id == min_row$bus_stop_id, .SD[1]]
+  schedule_max <- sub_schedule[stop_name == max_row$stop_name & stop_id == max_row$bus_stop_id, .SD[1]]
+  
+  if (nrow(schedule_min) == 0 || nrow(schedule_max) == 0) return(NULL)
+  
+  schedule_time_diff <- as.numeric(schedule_max$arrival_time - schedule_min$arrival_time, units = "mins")
+  if (is.na(schedule_time_diff) || schedule_time_diff == 0) return(NULL)
+  
+  time_delay <- time_diff - schedule_time_diff
+  time_delay_ratio <- time_delay / schedule_time_diff
+  
+  return(data.table(
+    route_id = min_row$route_id,
+    peak_group = peak_group_id,
+    time_diff = time_diff,
+    schedule_time_diff = schedule_time_diff,
+    time_delay = time_delay,
+    time_delay_ratio = time_delay_ratio
+  ))
+}
