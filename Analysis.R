@@ -663,3 +663,62 @@ p_route_ratio <- ggtern() +
   )
 
 print(p_route_ratio)
+
+# Find the bus route name
+route_names_dt <- fread('/Users/kelvinlingshyanseng/Desktop/Bus Bunching Study/Route/routes.txt', sep = ",")
+route_names_dt <- route_names_dt %>%
+  select(route_id, route_long_name)
+
+# Wrap long route names and combine with route_id
+route_summary_named <- route_summary %>%
+  left_join(route_names_dt, by = "route_id") %>%
+  mutate(
+    route_long_name = str_wrap(route_long_name, width = 20),
+    route_label = paste0(route_id, "\n", route_long_name)
+  )
+
+# Top 5 routes with highest Early Ratio
+top_early <- route_summary_named[order(-early_freq_ratio)][1:5]
+
+top_early %>%
+  mutate(route_label = factor(route_label, levels = route_label[order(-early_freq_ratio)])) %>%
+  pivot_longer(
+    cols = c(early_freq_ratio, late_freq_ratio, on_time_freq_ratio),
+    names_to = "status",
+    values_to = "ratio"
+  ) %>%
+  mutate(
+    status = case_when(
+      status == "early_freq_ratio" ~ "Early",
+      status == "late_freq_ratio" ~ "Late",
+      status == "on_time_freq_ratio" ~ "On Time"
+    )
+  ) %>%
+  ggplot(aes(x = route_label, y = ratio, fill = status)) +
+  geom_bar(stat = "identity", width = 0.6) +
+  geom_text(
+    data = . %>% filter(status == "Early"),
+    aes(label = paste0(round(ratio * 100), "%")),
+    position = position_stack(vjust = 0.5),
+    color = "white",
+    size = 3
+  ) +
+  scale_fill_manual(values = custom_colors) +
+  labs(
+    title = "Top 5 Routes with Highest Early Ratio",
+    x = NULL,
+    y = NULL,
+    fill = "Status"
+  ) +
+  theme_minimal() +
+  theme(
+    panel.background = element_blank(),
+    plot.background = element_blank(),
+    panel.grid = element_blank(),
+    axis.line = element_blank(),
+    axis.ticks = element_blank(),
+    axis.text.y = element_blank(),
+    axis.text.x = element_text(angle = 0, hjust = 0.5),
+    legend.position = "right",
+    plot.title = element_text(hjust = 0.5)
+  )
