@@ -307,3 +307,74 @@ ggplot(plot_data, aes(x = "", y = count, fill = type)) +
   labs(fill = "Type") +
   theme_void() +
   theme(legend.position = "right")
+
+# Filter delay stats based on peak group
+on_time <- all_differences %>%
+  filter(time_delay >= 0 & time_delay <= 5)
+
+early <- all_differences %>%
+  filter(time_delay < 0)
+
+late <- all_differences %>%
+  filter(time_delay >5)
+
+# Histogram graph for early bus
+ggplot(early, aes(x = time_delay)) +
+  geom_histogram(binwidth = 5, boundary = 0, fill = "#004876", color = "black") +  # added boundary = 0
+  stat_bin(binwidth = 5, boundary = 0, geom = "text", aes(label = ..count..), vjust = -0.3, size = 2.8) +  # boundary = 0 here too
+  scale_y_continuous(breaks = seq(0, 3500, by = 500), expand = expansion(mult = c(0, 0.1))) +
+  scale_x_continuous(breaks = seq(-80, 0, by = 5), limits = c(-80, 0)) +             # explicitly set limits
+  labs(title = "Histogram of Early Bus Occurrence",
+       x = "Time Delay (in minutes)", y = "Occurence") +
+  theme(
+    axis.ticks.length = unit(5, "pt"),
+    axis.ticks = element_line(color = "black"),
+    axis.line.x = element_line(color = "black"),   # keep x-axis line
+    axis.line.y = element_blank(),                 # remove y-axis line
+    panel.grid.major.x = element_blank(),          
+    panel.grid.minor.x = element_blank(),
+    panel.grid.major.y = element_line(color = "grey80"),
+    panel.grid.minor.y = element_blank(),
+    panel.background = element_blank(),
+    plot.title = element_text(hjust = 0.5)
+  )
+
+# Histogram graph for late bus
+ggplot(late, aes(x = time_delay)) +
+  geom_histogram(binwidth = 5, boundary = 5, fill = "#004876", color = "black") +
+  stat_bin(binwidth = 5, boundary = 5, geom = "text", aes(label = ..count..), vjust = -0.3, size = 2.8) +
+  scale_y_continuous(breaks = seq(0, 3500, by = 500), expand = expansion(mult = c(0, 0.1))) +
+  scale_x_continuous(breaks = seq(5, 150, by = 5), limits = c(5, 150)) +
+  labs(title = "Histogram of Late Bus Occurrence",
+       x = "Time Delay (in minutes)", y = "Occurence") +
+  theme(
+    axis.ticks.length = unit(5, "pt"),
+    axis.ticks = element_line(color = "black"),
+    axis.line.x = element_line(color = "black"),   # keep x-axis line
+    axis.line.y = element_blank(),                 # remove y-axis line
+    panel.grid.major.x = element_blank(),          
+    panel.grid.minor.x = element_blank(),
+    panel.grid.major.y = element_line(color = "grey80"),
+    panel.grid.minor.y = element_blank(),
+    panel.background = element_blank(),
+    plot.title = element_text(hjust = 0.5)
+  )
+
+# Histogram graph for all delay
+ggplot(all_differences, aes(x = time_delay)) +
+  geom_histogram(binwidth = 5, boundary = 5, fill = "#004876", color = "black") +
+  scale_x_continuous(limits = c(-100, 150)) +  # limit x-axis range
+  labs(title = "Histogram of Bus Delay",
+       x = "Time Delay (in minutes)", y = "Occurrence") +
+  theme(
+    axis.ticks.length = unit(5, "pt"),
+    axis.ticks = element_line(color = "black"),
+    axis.line.x = element_line(color = "black"),
+    axis.line.y = element_blank(),
+    panel.grid.major.x = element_blank(),          
+    panel.grid.minor.x = element_blank(),
+    panel.grid.major.y = element_line(color = "grey80"),
+    panel.grid.minor.y = element_blank(),
+    panel.background = element_blank(),
+    plot.title = element_text(hjust = 0.5)
+  )
