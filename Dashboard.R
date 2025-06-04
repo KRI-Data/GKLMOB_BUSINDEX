@@ -12,7 +12,7 @@ library(scales)
 delay_stats <- fread('Output/Result/delay_stats.csv')
 delay_stats <- setDT(delay_stats)
 
-routes <- fread('Route/routes.txt', sep = ",")
+routes <- fread('GTFS/GTFS_S/routes.txt', sep = ",")
 routes <- routes[, .(route_id, route_long_name)]
 
 delay_stats$date <- as.Date(delay_stats$date)
