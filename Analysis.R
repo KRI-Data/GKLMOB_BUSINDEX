@@ -768,3 +768,48 @@ top_late %>%
     legend.position = "right",
     plot.title = element_text(hjust = 0.5)
   )
+
+# Top 5 routes with highest On Time Ratio
+top_on_time <- route_summary_named[order(-on_time_freq_ratio)][1:5]
+
+top_on_time %>%
+  mutate(route_label = factor(route_label, levels = route_label[order(-on_time_freq_ratio)])) %>%
+  pivot_longer(
+    cols = c(early_freq_ratio, late_freq_ratio, on_time_freq_ratio),
+    names_to = "status",
+    values_to = "ratio"
+  ) %>%
+  mutate(
+    status = case_when(
+      status == "early_freq_ratio" ~ "Early",
+      status == "late_freq_ratio" ~ "Late",
+      status == "on_time_freq_ratio" ~ "On Time"
+    )
+  ) %>%
+  ggplot(aes(x = route_label, y = ratio, fill = status)) +
+  geom_bar(stat = "identity", width = 0.6) +
+  geom_text(
+    aes(label = paste0(round(ratio * 100), "%")),
+    position = position_stack(vjust = 0.5),
+    color = "white",
+    size = 3
+  ) +
+  scale_fill_manual(values = custom_colors) +
+  labs(
+    title = "Top 5 Routes with Highest On-Time Ratio",
+    x = NULL,
+    y = NULL,
+    fill = "Status"
+  ) +
+  theme_minimal() +
+  theme(
+    panel.background = element_blank(),
+    plot.background = element_blank(),
+    panel.grid = element_blank(),
+    axis.line = element_blank(),
+    axis.ticks = element_blank(),
+    axis.text.y = element_blank(),
+    axis.text.x = element_text(angle = 0, hjust = 0.5),
+    legend.position = "right",
+    plot.title = element_text(hjust = 0.5)
+  )
