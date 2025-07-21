@@ -8,10 +8,16 @@ library(dplyr)
 library(tidyr)
 
 # Start timer
-start_time <- Sys.time()
+timer_start <- Sys.time()
 
-# Load GTFS_RT file
-gtfs_rt <- read.csv("GTFS/GTFS_RT/bus_positions_2025_04-02.csv") # Change the date according to the csv files.
+# Set processing date only once here
+processing_date <- "2025_05-30"
+
+# Construct GTFS_RT filename dynamically
+gtfs_rt_file <- sprintf("GTFS/GTFS_RT/bus_positions_%s.csv", processing_date)
+
+# Load GTFS_RT
+gtfs_rt <- fread(gtfs_rt_file)
 gtfs_rt <- as.data.table(gtfs_rt)
 gtfs_rt <- gtfs_rt[, start_time_sec := hour(hms(start_time)) * 3600 +
                        minute(hms(start_time)) * 60 +
@@ -251,11 +257,14 @@ process_route_all_shifts <- function(route_to_run, gtfs_rt, bus.stop) {
 # Chunked Processing by Route (one folder per route)
 
 # Define main output directory
-main_output_dir <- "Output/Processed data/April/Rapid KL"
+main_output_dir <- "Output/Processed data/Rapid KL/2025_05"
 dir.create(main_output_dir, showWarnings = FALSE, recursive = TRUE)
 
 # Get all valid route IDs present in both bus.stop and gtfs_rt
 filtered_routes <- intersect(unique(bus.stop$route_id), unique(gtfs_rt$route_id))
+
+# Set specified date
+specified_date <- gsub("-", "_", processing_date)
 
 # Loop through each valid route
 for (route in filtered_routes) {
@@ -270,7 +279,7 @@ for (route in filtered_routes) {
   
   # Save results inside the route folder
   if (nrow(result_dt) > 0) {
-    output_file <- file.path(route_folder, paste0("route_", route, "_2025_04_02.csv"))
+    output_file <- file.path(route_folder, paste0("route_", route, "_", specified_date, ".csv"))
     fwrite(result_dt, output_file)
     message(sprintf("✅ Saved to: %s\n", output_file))
   } else {
@@ -279,6 +288,6 @@ for (route in filtered_routes) {
 }
 
 #  Stop timer and report
-end_time <- Sys.time()
-elapsed_time <- end_time - start_time
+timer_end <- Sys.time()
+elapsed_time <- timer_end - timer_start
 message(sprintf("🎉 All routes processed in %s minutes", round(elapsed_time, 2)))
