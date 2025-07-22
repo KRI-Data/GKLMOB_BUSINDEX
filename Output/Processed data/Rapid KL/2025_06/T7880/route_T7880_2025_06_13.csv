@@ -1,0 +1,4 @@
+route_id,vehicle_id,shift_id,stop_id,local_min_gps_id,local_min_distance
+T7880,WUY4052,40,1,1,112.590756757936
+T7880,WUY4052,40,2,21,129.594032671144
+T7880,WB1036U,4,2,21,60.5672594792509
