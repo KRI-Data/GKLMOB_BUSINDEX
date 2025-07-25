@@ -21,3 +21,12 @@ is_bad_time_fn <- function(time_in_between) {
   any(diffs > 60, na.rm = TRUE)                   # If any time gap > 60 minutes, it's considered bad
 }
 
+# Function to categorise each time into peak/off peak period
+get_peak_group <- function(datetime) {
+  hour <- lubridate::hour(datetime)   # Extract hour from timestamp
+  dplyr::case_when(
+    hour >= 6 & hour <= 9  ~ 1L,  # AM Peak
+    hour >= 17 & hour <= 20 ~ 2L, # PM Peak
+    TRUE ~ 3L                    # Off Peak
+  )
+}
