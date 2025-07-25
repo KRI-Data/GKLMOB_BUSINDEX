@@ -261,3 +261,20 @@ all_results <- all_results %>%
       TRUE ~ bus_stop_id
     )
   )
+
+# Add missing scheduled arrival times
+schedule <- schedule %>%
+  arrange(route_id, peak_group) %>%  # Ensure logical row order
+  group_by(route_id) %>%
+  mutate(
+    arrival_time = case_when(
+      route_id == "T5810" & stop_id == 1005055 & peak_group == 3 ~ lag(arrival_time) + seconds(498), # add time for NA for arrival time
+      route_id == "T5810" & stop_id == 1005057 & peak_group == 3 ~ lag(arrival_time, 2) + seconds(540),
+      route_id == "U2020" & stop_id == 1000895 & peak_group == 3 ~ lag(arrival_time) + seconds(53),
+      route_id == "U2020" & stop_id == 1000141 & peak_group == 3 ~ lag(arrival_time, 2) + seconds(117),
+      route_id == "U2020" & stop_id == 1000880 & peak_group == 3 ~ lag(arrival_time, 3) + seconds(196),
+      route_id == "U2020" & stop_id == 1002132 & peak_group == 3 ~ lag(arrival_time, 4) + seconds(320),
+      TRUE ~ arrival_time
+    )
+  ) %>%
+  ungroup()
