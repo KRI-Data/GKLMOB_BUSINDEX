@@ -240,3 +240,24 @@ all_results <- rbindlist(all_results_list, use.names = TRUE, fill = TRUE)
 
 # Combine all counts
 all_counts <- rbindlist(all_counts_list, use.names = TRUE, fill = TRUE)
+
+# Schedule Adjustments & Cleaning
+# Fix known stop name / ID issues
+all_results <- all_results %>%
+  mutate(
+    stop_name = case_when(
+      route_id == "T2220" & stop_name == "WANGSA WALK MALL" ~ "KL747 WANGSA WALK (TIMUR)", # changing name of the bus stop
+      route_id == "S1080" & stop_name == "MARDI" ~ "MARDI (OPP)",
+      route_id == "T8500" & stop_name == "(M) KL1163 DC MALL (TIMUR)" ~ "KL1162 DC MALL",
+      route_id == "S1070" & stop_name == "KJ332 PANGSAPURI SUAKASIH (OPP)" ~ "PANGSAPURI SUAKASIH",
+      route_id == "S1070" & stop_name == "PETRONAS BTHO 2 (OPP)" ~ "PETRONAS BTHO 2",
+      route_id == "S1070" & stop_name == "SMK BTHO 2 (OPP)" ~ "SMK BTHO 2",
+      route_id == "S1070" & stop_name == "SK BTHO 2 (OPP)" ~ "SMK BTHO 2",
+      route_id == "U1710" & stop_name == "MONOREL CHOW KIT" ~ "(M) KL52 MONORAIL CHOWKIT",
+      TRUE ~ stop_name
+    ),
+    bus_stop_id = case_when(
+      route_id == "S1070" & bus_stop_id == 1003180 ~ 1003179, # changing stop id for apartment netizen
+      TRUE ~ bus_stop_id
+    )
+  )
