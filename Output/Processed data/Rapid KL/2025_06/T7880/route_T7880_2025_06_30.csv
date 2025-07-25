@@ -1,0 +1,4 @@
+route_id,vehicle_id,shift_id,stop_id,local_min_gps_id,local_min_distance
+T7880,WVA3021,41,1,1,210.090112861409
+T7880,WVA3021,41,2,22,87.4829034728
+T7880,WVA3021,45,1,5,186.664158100533
