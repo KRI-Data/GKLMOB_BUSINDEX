@@ -278,3 +278,96 @@ schedule <- schedule %>%
     )
   ) %>%
   ungroup()
+
+# Get all unique route IDs
+route_ids <- unique(all_results$route_id)
+
+# Initialise empty list to store joined results for all routes
+all_joined_results <- list()
+
+# Loop over each route
+for (r_id in route_ids) {
+  message("Processing route: ", r_id)
+  
+  # Preprocess actual data
+  route_data <- all_results %>%
+    filter(route_id == r_id) %>%
+    mutate(
+      time_diff = as.numeric(arrival_time - start_time, units = "mins"),
+      peak_group = as.numeric(get_peak_group(start_time)),
+      row_id = row_number()
+    ) %>%
+    group_by(vehicle_id, route_id, merge_group) %>%
+    filter(gps_id == (gps_id), time_diff != 0) %>%
+    ungroup()
+  
+  route_data <- all_results %>%
+    filter(route_id == r_id) %>%
+    mutate(
+      time_diff = as.numeric(arrival_time - start_time, units = "mins"),
+      peak_group = as.numeric(get_peak_group(start_time)),
+      row_id = row_number()
+    ) %>%
+    group_by(vehicle_id, route_id, merge_group, date) %>%
+    slice_tail(n = 1) %>% 
+    filter(gps_id == (gps_id), time_diff != 0) %>% # cycle that only have 1 stop will be excluded to avoid confusion on first and last stop.
+    ungroup()
+  
+  # Skip if there's no data
+  if (nrow(route_data) == 0) next
+  
+  # Preprocess schedule
+  route_schedule <- schedule %>%
+    filter(route_id == r_id) %>%
+    group_by(route_id, peak_group) %>%
+    mutate(schedule_time_diff = as.numeric(arrival_time - first(arrival_time), units = "mins")) %>%
+    ungroup()
+  
+  # Match best schedule row for each data row
+  matched_rows <- vector("list", nrow(route_data))
+  
+  for (i in seq_len(nrow(route_data))) {
+    current_row <- route_data[i, ]
+    
+    possible_schedule <- route_schedule %>%
+      filter(peak_group == current_row$peak_group) %>%
+      filter(stop_name == current_row$stop_name | stop_id == current_row$bus_stop_id) %>%
+      mutate(
+        time_gap = current_row$time_diff - schedule_time_diff,
+        row_id = current_row$row_id
+      ) %>%
+      slice_min(time_gap, with_ties = FALSE)
+    
+    matched_rows[[i]] <- possible_schedule
+  }
+  
+  # Combine matched rows and join back to original
+  schedule_matched <- bind_rows(matched_rows)
+  
+  route_joined <- route_data %>%
+    left_join(
+      schedule_matched %>%
+        select(row_id, schedule_time_diff_best = schedule_time_diff, time_gap),
+      by = "row_id"
+    )
+  
+  # Store for later combining
+  all_joined_results[[r_id]] <- route_joined
+}
+
+# Combine all routes into one big dataframe
+final_joined_results <- bind_rows(all_joined_results)
+
+# Count used cycle for index
+used_cycle_counts <- final_joined_results %>%
+  group_by(route_id, date) %>%
+  summarise(used_cycle = n(), .groups = "drop")
+
+all_counts <- all_counts %>%
+  mutate(date = ymd(str_replace_all(date, "_", "-"))) %>%
+  left_join(used_cycle_counts, by = c("route_id", "date")) 
+
+all_counts <- all_counts %>%
+  select(route_id, date, bad_cycle, bad_time, normal_cycle, used_cycle)
+
+# fwrite(all_counts, "Output/test/Count/count_2025_04.csv")
