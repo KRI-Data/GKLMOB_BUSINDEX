@@ -279,93 +279,10 @@ schedule <- schedule %>%
   ) %>%
   ungroup()
 
-# Helper function
-# Function to calculate_time_differences between real time cycle and scheduled cycle
-calculate_time_differences <- function(sub_df, schedule) {
-  if (nrow(sub_df) < 2) return(NULL)
-  
-  # Identify the last row using gps_id
-  max_row <- sub_df[which.max(gps_id)]
-  
-  # Observed time difference = last arrival - start of trip
-  time_diff <- as.numeric(max_row$arrival_time - max_row$start_time, units = "mins")
-  
-  # Determine peak group using start_time
-  peak_group_id <- get_peak_group(hour(max_row$start_time))
-  
-  # Get relevant schedule subset
-  sub_schedule <- schedule[route_id == max_row$route_id & peak_group == peak_group_id]
-  
-  # Match scheduled max row
-  schedule_max <- sub_schedule[stop_id == max_row$bus_stop_id, .SD[1]]
-  
-  # Check if valid scheduled time exists
-  if (nrow(schedule_max) == 0) return(NULL)
-  
-  schedule_time_diff <- as.numeric(schedule_max$arrival_time - schedule_max$start_time, units = "mins")
-  
-  # Final delay metrics
-  time_delay <- time_diff - schedule_time_diff
-  time_delay_ratio <- time_delay / schedule_time_diff
-  
-  return(data.table(
-    route_id = max_row$route_id,
-    peak_group = peak_group_id,
-    time_diff = time_diff,
-    schedule_time_diff = schedule_time_diff,
-    time_delay = time_delay,
-    time_delay_ratio = time_delay_ratio
-  ))
-}
-
 # Get all unique route IDs
 route_ids <- unique(all_results$route_id)
 
 # Initialise empty list to store joined results for all routes
-all_joined_results <- list()
-
-# Function to calculate_time_differences between real time cycle and scheduled cycle
-calculate_time_differences <- function(sub_df, schedule) {
-  if (nrow(sub_df) < 2) return(NULL)
-  
-  # Identify the last row using gps_id
-  max_row <- sub_df[which.max(gps_id)]
-  
-  # Observed time difference = last arrival - start of trip
-  time_diff <- as.numeric(max_row$arrival_time - max_row$start_time, units = "mins")
-  
-  # Determine peak group using start_time
-  peak_group_id <- get_peak_group(hour(max_row$start_time))
-  
-  # Get relevant schedule subset
-  sub_schedule <- schedule[route_id == max_row$route_id & peak_group == peak_group_id]
-  
-  # Match scheduled max row
-  schedule_max <- sub_schedule[stop_id == max_row$bus_stop_id, .SD[1]]
-  
-  # Check if valid scheduled time exists
-  if (nrow(schedule_max) == 0) return(NULL)
-  
-  schedule_time_diff <- as.numeric(schedule_max$arrival_time - schedule_max$start_time, units = "mins")
-  
-  # Final delay metrics
-  time_delay <- time_diff - schedule_time_diff
-  time_delay_ratio <- time_delay / schedule_time_diff
-  
-  return(data.table(
-    route_id = max_row$route_id,
-    peak_group = peak_group_id,
-    time_diff = time_diff,
-    schedule_time_diff = schedule_time_diff,
-    time_delay = time_delay,
-    time_delay_ratio = time_delay_ratio
-  ))
-}
-
-# Get all unique route IDs
-route_ids <- unique(all_results$route_id)
-
-# List to store joined results for all routes
 all_joined_results <- list()
 
 # Loop over each route
