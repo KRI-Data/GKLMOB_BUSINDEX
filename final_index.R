@@ -323,3 +323,117 @@ route_ids <- unique(all_results$route_id)
 
 # Initialise empty list to store joined results for all routes
 all_joined_results <- list()
+
+# Function to calculate_time_differences between real time cycle and scheduled cycle
+calculate_time_differences <- function(sub_df, schedule) {
+  if (nrow(sub_df) < 2) return(NULL)
+  
+  # Identify the last row using gps_id
+  max_row <- sub_df[which.max(gps_id)]
+  
+  # Observed time difference = last arrival - start of trip
+  time_diff <- as.numeric(max_row$arrival_time - max_row$start_time, units = "mins")
+  
+  # Determine peak group using start_time
+  peak_group_id <- get_peak_group(hour(max_row$start_time))
+  
+  # Get relevant schedule subset
+  sub_schedule <- schedule[route_id == max_row$route_id & peak_group == peak_group_id]
+  
+  # Match scheduled max row
+  schedule_max <- sub_schedule[stop_id == max_row$bus_stop_id, .SD[1]]
+  
+  # Check if valid scheduled time exists
+  if (nrow(schedule_max) == 0) return(NULL)
+  
+  schedule_time_diff <- as.numeric(schedule_max$arrival_time - schedule_max$start_time, units = "mins")
+  
+  # Final delay metrics
+  time_delay <- time_diff - schedule_time_diff
+  time_delay_ratio <- time_delay / schedule_time_diff
+  
+  return(data.table(
+    route_id = max_row$route_id,
+    peak_group = peak_group_id,
+    time_diff = time_diff,
+    schedule_time_diff = schedule_time_diff,
+    time_delay = time_delay,
+    time_delay_ratio = time_delay_ratio
+  ))
+}
+
+# Get all unique route IDs
+route_ids <- unique(all_results$route_id)
+
+# List to store joined results for all routes
+all_joined_results <- list()
+
+# Loop over each route
+for (r_id in route_ids) {
+  message("Processing route: ", r_id)
+  
+  # Preprocess actual data
+  route_data <- all_results %>%
+    filter(route_id == r_id) %>%
+    mutate(
+      time_diff = as.numeric(arrival_time - start_time, units = "mins"),
+      peak_group = as.numeric(get_peak_group(start_time)),
+      row_id = row_number()
+    ) %>%
+    group_by(vehicle_id, route_id, merge_group) %>%
+    filter(gps_id == (gps_id), time_diff != 0) %>%
+    ungroup()
+  
+  route_data <- all_results %>%
+    filter(route_id == r_id) %>%
+    mutate(
+      time_diff = as.numeric(arrival_time - start_time, units = "mins"),
+      peak_group = as.numeric(get_peak_group(start_time)),
+      row_id = row_number()
+    ) %>%
+    group_by(vehicle_id, route_id, merge_group, date) %>%
+    slice_tail(n = 1) %>% 
+    filter(gps_id == (gps_id), time_diff != 0) %>% # cycle that only have 1 stop will be excluded to avoid confusion on first and last stop.
+    ungroup()
+  
+  # Skip if there's no data
+  if (nrow(route_data) == 0) next
+  
+  # Preprocess schedule
+  route_schedule <- schedule %>%
+    filter(route_id == r_id) %>%
+    group_by(route_id, peak_group) %>%
+    mutate(schedule_time_diff = as.numeric(arrival_time - first(arrival_time), units = "mins")) %>%
+    ungroup()
+  
+  # Match best schedule row for each data row
+  matched_rows <- vector("list", nrow(route_data))
+  
+  for (i in seq_len(nrow(route_data))) {
+    current_row <- route_data[i, ]
+    
+    possible_schedule <- route_schedule %>%
+      filter(peak_group == current_row$peak_group) %>%
+      filter(stop_name == current_row$stop_name | stop_id == current_row$bus_stop_id) %>%
+      mutate(
+        time_gap = current_row$time_diff - schedule_time_diff,
+        row_id = current_row$row_id
+      ) %>%
+      slice_min(time_gap, with_ties = FALSE)
+    
+    matched_rows[[i]] <- possible_schedule
+  }
+  
+  # Combine matched rows and join back to original
+  schedule_matched <- bind_rows(matched_rows)
+  
+  route_joined <- route_data %>%
+    left_join(
+      schedule_matched %>%
+        select(row_id, schedule_time_diff_best = schedule_time_diff, time_gap),
+      by = "row_id"
+    )
+  
+  # Store for later combining
+  all_joined_results[[r_id]] <- route_joined
+}
