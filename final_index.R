@@ -437,3 +437,20 @@ for (r_id in route_ids) {
   # Store for later combining
   all_joined_results[[r_id]] <- route_joined
 }
+
+# Combine all routes into one big dataframe
+final_joined_results <- bind_rows(all_joined_results)
+
+# Count used cycle for index
+used_cycle_counts <- final_joined_results %>%
+  group_by(route_id, date) %>%
+  summarise(used_cycle = n(), .groups = "drop")
+
+all_counts <- all_counts %>%
+  mutate(date = ymd(str_replace_all(date, "_", "-"))) %>%
+  left_join(used_cycle_counts, by = c("route_id", "date")) 
+
+all_counts <- all_counts %>%
+  select(route_id, date, bad_cycle, bad_time, normal_cycle, used_cycle)
+
+# fwrite(all_counts, "Output/test/Count/count_2025_04.csv")
