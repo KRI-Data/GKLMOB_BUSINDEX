@@ -317,3 +317,9 @@ calculate_time_differences <- function(sub_df, schedule) {
     time_delay_ratio = time_delay_ratio
   ))
 }
+
+# Get all unique route IDs
+route_ids <- unique(all_results$route_id)
+
+# Initialise empty list to store joined results for all routes
+all_joined_results <- list()
