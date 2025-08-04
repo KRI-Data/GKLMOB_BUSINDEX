@@ -359,4 +359,19 @@ all_counts <- all_counts %>%
 all_counts <- all_counts %>%
   select(route_id, date, bad_cycle, bad_time, normal_cycle, used_cycle)
 
-# fwrite(all_counts, "Output/test/Count/count_2025_04.csv")
+# fwrite(all_counts, "Output/test/Count/count_rapid_kl.csv")
+
+# Select relevant columns
+full_data <- final_joined_results %>%
+  select(date, route_id, stop_name, bus_stop_id, peak_group, time_diff, schedule_time_diff_best, time_gap, row_id)
+
+# Split based on whether schedule_time_diff_best is NA
+data <- full_data %>%
+  filter(!is.na(schedule_time_diff_best)) %>%
+  as.data.table()
+
+data_na <- full_data %>%
+  filter(is.na(schedule_time_diff_best)) %>%
+  as.data.table()
+
+# fwrite(data_na, "Output/test/NA/na_schedule_time_rapid_kl.csv")
