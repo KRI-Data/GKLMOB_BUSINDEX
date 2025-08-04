@@ -431,8 +431,7 @@ n_train <- floor(0.6 * n)
 
 # Sample row indices
 train_indices <- sample(reg_dt$row_id, n_train)
-remaining <- setdiff(reg_dt$row_id, train_indices)
-test_indices <- sample(remaining, n_test)
+test_indices <- setdiff(reg_dt$row_id, train_indices)
 
 # Split the data
 train_reg <- reg_dt %>% filter(row_id %in% train_indices)
