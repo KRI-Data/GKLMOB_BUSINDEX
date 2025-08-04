@@ -375,3 +375,47 @@ data_na <- full_data %>%
   as.data.table()
 
 # fwrite(data_na, "Output/test/NA/na_schedule_time_rapid_kl.csv")
+
+# Index Calculations
+# Preprocess full dataset
+# Preprocess full dataset with row-wise mae_ratio_i
+# Preprocess full dataset and compute d_i and d_i / s_i
+index_data <- data %>%
+  select(date, route_id, stop_name, peak_group, time_diff, schedule_time_diff_best, time_gap) %>%
+  mutate(
+    d_i = case_when(
+      time_gap < -1 ~ -1 - time_gap,
+      time_gap > 5 ~ time_gap - 5,
+      time_gap >= -1 & time_gap <= 5 ~ 0
+    ),
+    d_over_s = d_i / schedule_time_diff_best
+  )
+
+# Compute index_dt: mean of d_i / s_i as MAE ratio
+index_dt <- index_data %>%
+  group_by(date, route_id) %>%
+  summarise(
+    n = n(),
+    n_on_time = sum(d_i == 0, na.rm = TRUE),
+    mae_ratio = mean(d_over_s, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    otp = n_on_time / n,
+    normalised_mae = if_else(mae_ratio >= 1, 1, mae_ratio)
+  )
+
+# Preparing dataset for regression
+reg_dt <- index_dt %>%
+  mutate(
+    x1 = otp,
+    x2 = 1- normalised_mae,
+    I = x1 * x2
+  ) %>%
+  filter(I > 0) %>% # to avoid log(0)
+  mutate(
+    log_x1 = log(x1),
+    x2_sq = x2^(2),
+    log_I = log(I)
+  ) %>%
+  dplyr::select(date, route_id,n, x1, x2, I, log_x1, x2_sq, log_I)
