@@ -297,17 +297,6 @@ for (r_id in route_ids) {
       peak_group = as.numeric(get_peak_group(start_time)),
       row_id = row_number()
     ) %>%
-    group_by(vehicle_id, route_id, merge_group) %>%
-    filter(gps_id == (gps_id), time_diff != 0) %>%
-    ungroup()
-  
-  route_data <- all_results %>%
-    filter(route_id == r_id) %>%
-    mutate(
-      time_diff = as.numeric(arrival_time - start_time, units = "mins"),
-      peak_group = as.numeric(get_peak_group(start_time)),
-      row_id = row_number()
-    ) %>%
     group_by(vehicle_id, route_id, merge_group, date) %>%
     slice_tail(n = 1) %>% 
     filter(gps_id == (gps_id), time_diff != 0) %>% # cycle that only have 1 stop will be excluded to avoid confusion on first and last stop.
