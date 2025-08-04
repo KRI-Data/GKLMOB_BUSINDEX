@@ -419,3 +419,46 @@ reg_dt <- index_dt %>%
     log_I = log(I)
   ) %>%
   dplyr::select(date, route_id,n, x1, x2, I, log_x1, x2_sq, log_I)
+
+set.seed(123)  # For reproducibility
+
+# Shuffle and assign row indices
+reg_dt <- reg_dt %>%
+  mutate(row_id = row_number())
+
+n <- nrow(reg_dt)
+n_train <- floor(0.6 * n)
+
+# Sample row indices
+train_indices <- sample(reg_dt$row_id, n_train)
+remaining <- setdiff(reg_dt$row_id, train_indices)
+test_indices <- sample(remaining, n_test)
+
+# Split the data
+train_reg <- reg_dt %>% filter(row_id %in% train_indices)
+test_reg  <- reg_dt %>% filter(row_id %in% test_indices)
+
+reg_model <- lm(log_I ~ log_x1 + x2_sq + x2, data = train_reg)
+summary(reg_model)
+par(mfrow = c(2, 2))  # 2 rows, 2 columns
+plot(reg_model)
+
+# Predicted I vs Actual I
+ggplot(test_reg, aes(x = I, y = I_hat)) +
+  geom_point(alpha = 0.5) +
+  geom_abline(slope = 1, intercept = 0, color = "blue", linetype = "dashed") +
+  labs(
+    title = "Predicted vs Actual Bus Efficiency Index (I)",
+    x = "Actual I",
+    y = "Predicted Î"
+  ) +
+  theme_minimal()
+
+library(Metrics)
+
+mae(test_reg$I, test_reg$I_hat)
+rmse(test_reg$I, test_reg$I_hat)
+mape(test_reg$I, test_reg$I_hat) * 100
+
+
+summary(lm(I ~ I_hat, data = test_reg))$r.squared
