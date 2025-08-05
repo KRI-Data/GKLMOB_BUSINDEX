@@ -3,7 +3,7 @@ library(dplyr)
 library(tidyr)
 
 # Read data
-stop_times <- fread("GTFS/GTFS_S/stop_times.txt")
+stop_times <- fread("GTFS/GTFS_S/Rapid KL/stop_times.txt")
 
 # Split trip_id into parts
 stop_times <- stop_times %>%
@@ -26,7 +26,7 @@ final_trips <- bind_rows(weekday_trips, weekend_only_trips)
 final_trips <- final_trips %>%
   select(day_type, route_id, arrival_time, departure_time, stop_id, stop_sequence)
 
-stop <- fread("GTFS/GTFS_S/stops.txt")
+stop <- fread("GTFS/GTFS_S/Rapid KL/stops.txt")
 
 # Join stop details (e.g., name and coordinates)
 final_trips <- final_trips %>%
@@ -34,3 +34,13 @@ final_trips <- final_trips %>%
 
 final_trips <- final_trips %>%
   select(route_id, day_type, stop_id, stop_name, stop_lat, stop_lon, stop_sequence, arrival_time, departure_time)
+
+# Set path
+output_dir <- "GTFS/GTFS_S/Rapid KL"
+output_file <- file.path(output_dir, "bus_route_to_bus_lane.csv")
+
+# Ensure the directory exists
+dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
+
+# Write the file
+fwrite(final_trips, output_file)
