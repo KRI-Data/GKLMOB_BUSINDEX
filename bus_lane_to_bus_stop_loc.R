@@ -25,3 +25,12 @@ final_trips <- bind_rows(weekday_trips, weekend_only_trips)
 
 final_trips <- final_trips %>%
   select(day_type, route_id, arrival_time, departure_time, stop_id, stop_sequence)
+
+stop <- fread("GTFS/GTFS_S/stops.txt")
+
+# Join stop details (e.g., name and coordinates)
+final_trips <- final_trips %>%
+  left_join(stop %>% select(stop_id, stop_name, stop_lat, stop_lon), by = "stop_id")
+
+final_trips <- final_trips %>%
+  select(route_id, day_type, stop_id, stop_name, stop_lat, stop_lon, stop_sequence, arrival_time, departure_time)
