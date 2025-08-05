@@ -12,3 +12,16 @@ stop_times <- stop_times %>%
 # Separate weekday and weekend versions
 weekday_trips <- stop_times %>% filter(day_type == "weekday")
 weekend_trips <- stop_times %>% filter(day_type == "weekend")
+
+# Identify routes that appear in weekday
+weekday_routes <- unique(weekday_trips$route_id)
+
+# Get weekend trips for routes that are *not* in weekday
+weekend_only_trips <- weekend_trips %>%
+  filter(!route_id %in% weekday_routes)
+
+# Combine: weekday + weekend_only
+final_trips <- bind_rows(weekday_trips, weekend_only_trips)
+
+final_trips <- final_trips %>%
+  select(day_type, route_id, arrival_time, departure_time, stop_id, stop_sequence)
