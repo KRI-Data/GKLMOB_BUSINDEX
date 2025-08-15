@@ -184,53 +184,53 @@ route_folders <- list.dirs(path = base_dir, full.names = FALSE, recursive = FALS
 all_results_list <- list()
 all_counts_list <- list()
 
-# Loop through each route folder
-for (route in route_folders) {
-  message("Processing route: ", route)
-  folder_path <- file.path(base_dir, route)
+# Loop through each month folder
+for (month_dir in months) {
+  base_dir <- file.path(parent_dir, month_dir)
+  route_folders <- list.dirs(path = base_dir, full.names = FALSE, recursive = FALSE)
   
-  # List all matched data files
-  matched_files <- list.files(folder_path, pattern = "^matched_.*\\.csv$", full.names = TRUE)
-  
-  for (file_path in matched_files) {
-    file_name <- basename(file_path)
+  # Loop through each route folder
+  for (route in route_folders) {
+    message("Processing ", month_dir, " route: ", route)
+    folder_path <- file.path(base_dir, route)
     
-    # Extract route_id and date
-    match_info <- str_match(file_name, "^matched_(.+)_(\\d{4}_\\d{2}_\\d{2})\\.csv$")
+    matched_files <- list.files(folder_path, pattern = "^matched_.*\\.csv$", full.names = TRUE)
     
-    if (is.na(match_info[1, 2]) || is.na(match_info[1, 3])) next
-    
-    route_id <- match_info[1, 2]
-    date_str <- match_info[1, 3]
-    
-    # Create stop reference for matching
-    stop_reference <- fread(file_path) %>%
-      distinct(stop_id, stop_name) %>%
-      arrange(stop_id)
-    
-    # Process the file
-    processed <- tryCatch({
-      process_file(file_path, stop_reference)
-    }, error = function(e) {
-      message("Error processing file ", file_path, ": ", e$message)
-      return(list(result = NULL, counts = NULL))
-    })
-    
-    result_df <- processed$result
-    counts_df <- processed$counts
-    
-    if (is.null(result_df) || nrow(result_df) == 0) next # Skip if no results
-    
-    # Append metadata
-    result_df <- setDT(result_df)
-    result_df$route_id <- route_id
-    result_df$date <- as.Date(result_df$arrival_time)
-    all_results_list[[length(all_results_list) + 1]] <- result_df
-    
-    if (!is.null(counts_df)) {
-      counts_df[, route_id := route_id]
-      counts_df[, date := date_str]
-      all_counts_list[[length(all_counts_list) + 1]] <- counts_df
+    for (file_path in matched_files) {
+      file_name <- basename(file_path)
+      match_info <- str_match(file_name, "^matched_(.+)_(\\d{4}_\\d{2}_\\d{2})\\.csv$")
+      
+      if (is.na(match_info[1, 2]) || is.na(match_info[1, 3])) next
+      
+      route_id <- match_info[1, 2]
+      date_str <- match_info[1, 3]
+      
+      stop_reference <- fread(file_path) %>%
+        distinct(stop_id, stop_name) %>%
+        arrange(stop_id)
+      
+      processed <- tryCatch({
+        process_file(file_path, stop_reference)
+      }, error = function(e) {
+        message("Error processing file ", file_path, ": ", e$message)
+        return(list(result = NULL, counts = NULL))
+      })
+      
+      result_df <- processed$result
+      counts_df <- processed$counts
+      
+      if (is.null(result_df) || nrow(result_df) == 0) next
+      
+      result_df <- setDT(result_df)
+      result_df$route_id <- route_id
+      result_df$date <- as.Date(result_df$arrival_time)
+      all_results_list[[length(all_results_list) + 1]] <- result_df
+      
+      if (!is.null(counts_df)) {
+        counts_df[, route_id := route_id]
+        counts_df[, date := date_str]
+        all_counts_list[[length(all_counts_list) + 1]] <- counts_df
+      }
     }
   }
 }
@@ -290,17 +290,6 @@ for (r_id in route_ids) {
   message("Processing route: ", r_id)
   
   # Preprocess actual data
-  route_data <- all_results %>%
-    filter(route_id == r_id) %>%
-    mutate(
-      time_diff = as.numeric(arrival_time - start_time, units = "mins"),
-      peak_group = as.numeric(get_peak_group(start_time)),
-      row_id = row_number()
-    ) %>%
-    group_by(vehicle_id, route_id, merge_group) %>%
-    filter(gps_id == (gps_id), time_diff != 0) %>%
-    ungroup()
-  
   route_data <- all_results %>%
     filter(route_id == r_id) %>%
     mutate(
@@ -370,4 +359,105 @@ all_counts <- all_counts %>%
 all_counts <- all_counts %>%
   select(route_id, date, bad_cycle, bad_time, normal_cycle, used_cycle)
 
-# fwrite(all_counts, "Output/test/Count/count_2025_04.csv")
+# fwrite(all_counts, "Output/test/Count/count_rapid_kl.csv")
+
+# Select relevant columns
+full_data <- final_joined_results %>%
+  select(date, route_id, stop_name, bus_stop_id, peak_group, time_diff, schedule_time_diff_best, time_gap, row_id)
+
+# Split based on whether schedule_time_diff_best is NA
+data <- full_data %>%
+  filter(!is.na(schedule_time_diff_best)) %>%
+  as.data.table()
+
+data_na <- full_data %>%
+  filter(is.na(schedule_time_diff_best)) %>%
+  as.data.table()
+
+# fwrite(data_na, "Output/test/NA/na_schedule_time_rapid_kl.csv")
+
+# Index Calculations
+# Preprocess full dataset
+# Preprocess full dataset with row-wise mae_ratio_i
+# Preprocess full dataset and compute d_i and d_i / s_i
+index_data <- data %>%
+  select(date, route_id, stop_name, peak_group, time_diff, schedule_time_diff_best, time_gap) %>%
+  mutate(
+    d_i = case_when(
+      time_gap < -1 ~ -1 - time_gap,
+      time_gap > 5 ~ time_gap - 5,
+      time_gap >= -1 & time_gap <= 5 ~ 0
+    ),
+    d_over_s = d_i / schedule_time_diff_best
+  )
+
+# Compute index_dt: mean of d_i / s_i as MAE ratio
+index_dt <- index_data %>%
+  group_by(date, route_id) %>%
+  summarise(
+    n = n(),
+    n_on_time = sum(d_i == 0, na.rm = TRUE),
+    mae_ratio = mean(d_over_s, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    otp = n_on_time / n,
+    normalised_mae = if_else(mae_ratio >= 1, 1, mae_ratio)
+  )
+
+# Preparing dataset for regression
+reg_dt <- index_dt %>%
+  mutate(
+    x1 = otp,
+    x2 = 1- normalised_mae,
+    I = x1 * x2
+  ) %>%
+  filter(I > 0) %>% # to avoid log(0)
+  mutate(
+    log_x1 = log(x1),
+    x2_sq = x2^(2),
+    log_I = log(I)
+  ) %>%
+  dplyr::select(date, route_id,n, x1, x2, I, log_x1, x2_sq, log_I)
+
+set.seed(123)  # For reproducibility
+
+# Shuffle and assign row indices
+reg_dt <- reg_dt %>%
+  mutate(row_id = row_number())
+
+n <- nrow(reg_dt)
+n_train <- floor(0.6 * n)
+
+# Sample row indices
+train_indices <- sample(reg_dt$row_id, n_train)
+test_indices <- setdiff(reg_dt$row_id, train_indices)
+
+# Split the data
+train_reg <- reg_dt %>% filter(row_id %in% train_indices)
+test_reg  <- reg_dt %>% filter(row_id %in% test_indices)
+
+reg_model <- lm(log_I ~ log_x1 + x2_sq + x2, data = train_reg)
+summary(reg_model)
+par(mfrow = c(2, 2))  # 2 rows, 2 columns
+plot(reg_model)
+
+# Predicted I vs Actual I
+ggplot(test_reg, aes(x = I, y = I_hat)) +
+  geom_point(alpha = 0.5) +
+  geom_abline(slope = 1, intercept = 0, color = "blue", linetype = "dashed") +
+  labs(
+    title = "Predicted vs Actual Bus Efficiency Index (I)",
+    x = "Actual I",
+    y = "Predicted Î"
+  ) +
+  theme_minimal()
+
+library(Metrics)
+
+mae(test_reg$I, test_reg$I_hat)
+rmse(test_reg$I, test_reg$I_hat)
+mape(test_reg$I, test_reg$I_hat) * 100
+
+
+summary(lm(I ~ I_hat, data = test_reg))$r.squared
