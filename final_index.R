@@ -931,7 +931,7 @@ medoid_by_route_month_OTP <- medoid_by_route_month_OTP %>%
     late_freq_ratio    = n_late / total,
     on_time_freq_ratio = n_on_time / total
   ) %>%
-  select(month, route_id, total_schedule_duration, n_on_time, n_early, n_late, total, early_freq_ratio, late_freq_ratio, on_time_freq_ratio, otp, mae_ratio, normalised_mae)
+  select(month, route_id, total_schedule_duration, n_on_time, n_early, n_late, total, early_freq_ratio, late_freq_ratio, on_time_freq_ratio, otp, mae_ratio, normalised_mae, sd_mae_ratio.)
 
 # Compute overall total frequencies across all routes
 # Compute total early, late, and on-time counts by route
@@ -959,3 +959,147 @@ overall_point <- as.data.frame(overall_route_total)
 medoid_by_route_month_OTP[, month := as.character(month)]
 
 write.csv(medoid_by_route_month_OTP, "Output/Result/otp_mae_table_Rapid_KL_relative.csv", row.names = FALSE)
+
+# Get unique months
+months_list <- unique(medoid_by_route_month_OTP$month)
+
+# Ternary plot (monthly)
+# Loop over months
+for (m in months_list) {
+  
+  # Filter medoid points for the month
+  medoid_month <- medoid_by_route_month_OTP[month == m]
+  
+  # Plot
+  p_route_ratio <- ggtern() +
+    geom_point(data = medoid_month,
+               aes(x = early_freq_ratio,
+                   y = late_freq_ratio,
+                   z = on_time_freq_ratio,
+                   color = "Route",
+                   shape = "Route"),
+               alpha = 0.7,
+               size = 3) +
+    geom_point(data = overall_point,
+               aes(x = early_freq_ratio,
+                   y = late_freq_ratio,
+                   z = on_time_freq_ratio,
+                   color = "Overall",
+                   shape = "Overall"),
+               size = 4) +
+    scale_color_manual(name = "Type",
+                       values = c("Route" = "#004876", "Overall" = "#FF671B")) +
+    scale_shape_manual(name = "Type",
+                       values = c("Route" = 16, "Overall" = 8)) +
+    theme_minimal() +
+    labs(
+      title = paste("Ternary Plot of Delay Ratios by Route -", m),
+      T = "Late",
+      L = "Early",
+      R = "On-Time"
+    ) +
+    theme(
+      legend.position = "right",
+      plot.title = element_text(hjust = 0.5)
+    )
+  
+  print(p_route_ratio)
+}
+
+# Prepare index_dt for peak group
+index_data_summary_peak <- index_data %>%
+  group_by(route_id, date, merge_group, peak_group) %>%  # include peak_group
+  summarise(
+    on_time_count = sum(status == "on time", na.rm = TRUE),
+    late_count    = sum(status == "late", na.rm = TRUE),
+    early_count   = sum(status == "early", na.rm = TRUE),
+    total_schedule_duration = sum(schedule_time_diff_best, na.rm = TRUE),
+    total_d_i = sum(d_i, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    d_over_s = total_d_i / total_schedule_duration,
+    dominant_status = case_when(
+      on_time_count > late_count & on_time_count > early_count ~ "on time",
+      late_count    > early_count & late_count    > on_time_count ~ "late",
+      early_count   > late_count & early_count   > on_time_count ~ "early",
+      TRUE ~ "tie"
+    ),
+    overall_status = if_else(dominant_status == "on time", "on_time", "not_on_time")
+  )
+
+#peak-grouped table
+index_dt_peak <- index_data_summary_peak %>%
+  group_by(date, route_id, peak_group) %>%
+  summarise(
+    n_on_time = sum(on_time_count, na.rm = TRUE),
+    n_late    = sum(late_count, na.rm = TRUE),
+    n_early   = sum(early_count, na.rm = TRUE),
+    mae_ratio = mean(d_over_s, na.rm = TRUE),
+    total_schedule_duration = max(total_schedule_duration, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    n = n_on_time + n_late + n_early,
+    otp = n_on_time / n,
+    normalised_mae = if_else(mae_ratio >= 1, 1, mae_ratio)
+  ) %>%
+  filter(!date %in% c("2025-04-23", "2025-04-25", "2025-04-28", 
+                      "2025-04-29", "2025-04-30", "2025-05-02",
+                      "2025-05-05", "2025-05-06", "2025-05-07",
+                      "2025-05-08", "2025-05-09", "2025-06-04")) # Rapid KL
+#  filter(!date %in% c(
+#    "2025-04-15","2025-04-16","2025-04-17","2025-04-18","2025-04-21","2025-04-22",
+#    "2025-04-23","2025-04-25","2025-04-28","2025-04-29","2025-04-30","2025-05-02",
+#    "2025-05-05","2025-05-06","2025-05-07","2025-05-08","2025-05-09"
+#  ))
+
+# Split into three separate tables
+index_dt_peak_morning <- index_dt_peak %>% filter(peak_group == 1)
+index_dt_peak_evening <- index_dt_peak %>% filter(peak_group == 2)
+index_dt_peak_off <- index_dt_peak %>% filter(peak_group == 3)
+
+# Function to compute index only
+compute_index <- function(df, model) {
+  df %>%
+    mutate(
+      x1 = otp,
+      x2 = 1 - normalised_mae,
+      log_x1 = log(x1),
+      x2_sq  = x2^2
+    ) %>%
+    mutate(
+      log_I_hat = ifelse(x1 == 0 | x2 == 0, NA,
+                         predict(model, newdata = .)),
+      I_hat = ifelse(x1 == 0 | x2 == 0, 0, exp(log_I_hat))
+    ) %>%
+    select(date, route_id, n, n_on_time, total_schedule_duration, I_hat) %>%
+    mutate(I_hat = round(I_hat, 4))
+}
+
+# Apply to each peak group
+route_representation_morning <- compute_index(index_dt_peak_morning, reg_model)
+route_representation_off     <- compute_index(index_dt_peak_off, reg_model)
+route_representation_evening <- compute_index(index_dt_peak_evening, reg_model)
+
+# Helper function to compute medoid
+compute_medoid <- function(df) {
+  df %>%
+    group_by(route_id, month = format(date, "%Y-%m")) %>%
+    group_modify(~ {
+      values <- .x$I_hat
+      if (length(values) == 1) {
+        return(.x)  # only one row
+      } else {
+        medoid_idx <- pam(as.matrix(values), k = 1)$id.med
+        return(.x[medoid_idx, ])
+      }
+    }) %>%
+    ungroup() %>%
+    select(route_id, month, date, n, n_on_time, total_schedule_duration, I_hat)
+}
+
+# Apply for each peak group
+medoid_morning <- compute_medoid(route_representation_morning)
+medoid_off     <- compute_medoid(route_representation_off)
+medoid_evening <- compute_medoid(route_representation_evening)
