@@ -590,3 +590,55 @@ route_representation <- route_representation %>%
 # Add month column first
 route_representation <- route_representation %>%
   mutate(month = format(as.Date(date), "%Y-%m"))
+
+library(cluster)
+
+# Compute medoid per group and keep full row
+medoid_by_route_month <- route_representation %>%
+  group_by(route_id, month) %>%
+  group_modify(~ {
+    values <- .x$I_hat
+    if (length(values) == 1) {
+      return(.x)  # Only one row, return it
+    } else {
+      medoid_idx <- pam(as.matrix(values), k = 1)$id.med
+      return(.x[medoid_idx, ])
+    }
+  }) %>%
+  ungroup() %>%
+  select(route_id, month, date, n, n_on_time, total_schedule_duration, x1, mae_ratio, x2, I_hat)
+
+# Compute the standard deviation of mae_ratio
+monthly_route_sd_mae_ratio <- route_representation %>%
+  group_by(route_id, month) %>%
+  summarise(
+    sd_mae_ratio = sd(mae_ratio, na.rm = TRUE)
+  ) %>%
+  ungroup()  # <- add () here
+
+# left join the standard deviation to each route
+medoid_by_route_month <- medoid_by_route_month %>%
+  left_join(
+    monthly_route_sd_mae_ratio %>%
+      select(route_id, month, sd_mae_ratio),
+    by = c("route_id", "month")
+  )
+
+# rename x1 and x2 as otp and normalised mae ratio
+medoid_by_route_month <- medoid_by_route_month %>%
+  select(route_id, total_schedule_duration, month, n, n_on_time, x1, mae_ratio, sd_mae_ratio, x2, I_hat) %>%
+  rename(
+    otp = x1,
+    `normalised mae ratio` = x2
+  )
+
+# prepare I for route by month
+medoid_by_route_month_wide <- medoid_by_route_month %>%
+  select(route_id, month, I_hat) %>%
+  pivot_wider(
+    names_from = month,
+    values_from = I_hat
+  )
+
+write.csv(medoid_by_route_month_wide, "Output/Result/I_table_Rapid_KL_relative.csv", row.names = FALSE)
+
