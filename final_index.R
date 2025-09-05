@@ -176,6 +176,19 @@ process_file <- function(file_path, stop_reference) {
 schedule <- fread('Augmented Schedule/Augmented Schedule.csv')
 schedule <- setDT(schedule)
 
+# Only for MRT
+#route <- fread("GTFS/GTFS_S/MRT Feeder/routes.txt")
+
+#schedule <- schedule %>%
+#  left_join(route %>% select(route_id, route_long_name), by = "route_id") %>%
+#  select(route_long_name, route_id, trip_index, stop_name, stop_id, stop_lat, stop_lon, stop_sequence
+#         , adjusted_stop_sequence, arrival_time, peak_group)
+
+#schedule <- schedule %>%
+#  rename(route_code = route_id,
+#         route_id = route_long_name)
+
+
 # Define folder and list of route subfolders
 base_dir <- "Output/Final Matched Data/Rapid KL/2025_04"
 route_folders <- list.dirs(path = base_dir, full.names = FALSE, recursive = FALSE)
