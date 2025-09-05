@@ -896,3 +896,66 @@ p_month <- ggtern(combined_df, aes(x = early_freq_ratio,
 
 print(p_month)
 
+# Prepare data for otp result, otp + mae
+# Compute SD of mae_ratio per route & month
+mae_sd_by_route_month_OTP <- index_dt[
+  , .(sd_mae_ratio = sd(mae_ratio, na.rm = TRUE)),
+  by = .(route_id, month)
+]
+
+# Find medoid day based on on_time_freq_ratio per route & month
+medoid_by_route_month_OTP <- index_dt[
+  , .SD[which.min(abs(otp - median(otp, na.rm = TRUE)))],
+  by = .(route_id, month)
+]
+
+# Create the On-Time Performance table
+otp_table <- medoid_by_route_month_OTP %>%
+  select(route_id, month, otp) %>%
+  pivot_wider(
+    names_from = month,
+    values_from = otp
+  )
+
+# Save the OTP table
+write.csv(otp_table, "Output/Result/on_time_performance_table_Rapid_KL_relative.csv", row.names = FALSE)
+
+# Merge SD values into medoid table
+medoid_by_route_month_OTP <- mae_sd_by_route_month_OTP[medoid_by_route_month_OTP, on = .(route_id, month)]
+
+medoid_by_route_month_OTP <- medoid_by_route_month_OTP %>%
+  select(month, route_id, total_schedule_duration, n_on_time, n_early, n_late, otp, mae_ratio, normalised_mae) %>%
+  mutate(
+    total = n_on_time + n_early + n_late,
+    early_freq_ratio   = n_early / total,
+    late_freq_ratio    = n_late / total,
+    on_time_freq_ratio = n_on_time / total
+  ) %>%
+  select(month, route_id, total_schedule_duration, n_on_time, n_early, n_late, total, early_freq_ratio, late_freq_ratio, on_time_freq_ratio, otp, mae_ratio, normalised_mae)
+
+# Compute overall total frequencies across all routes
+# Compute total early, late, and on-time counts by route
+route_summary <- index_dt[, .(
+  early = sum(n_early),
+  late = sum(n_late),
+  on_time = sum(n_on_time)
+), by = route_id]
+overall_route_total <- route_summary[, .(
+  early = sum(early),
+  late = sum(late),
+  on_time = sum(on_time)
+)]
+overall_route_total[, total := early + late + on_time]
+overall_route_total[, `:=`(
+  early_freq_ratio = early / total,
+  late_freq_ratio = late / total,
+  on_time_freq_ratio = on_time / total
+)]
+
+# Convert for plotting
+overall_point <- as.data.frame(overall_route_total)
+
+# Make sure month is character so comparisons work
+medoid_by_route_month_OTP[, month := as.character(month)]
+
+write.csv(medoid_by_route_month_OTP, "Output/Result/otp_mae_table_Rapid_KL_relative.csv", row.names = FALSE)
