@@ -410,29 +410,75 @@ data_na <- full_data %>%
 # Preprocess full dataset with row-wise mae_ratio_i
 # Preprocess full dataset and compute d_i and d_i / s_i
 index_data <- data %>%
-  select(date, route_id, stop_name, peak_group, time_diff, schedule_time_diff_best, time_gap) %>%
+  select(date, route_id, stop_name, peak_group, arrival_time, time_diff, schedule_time_diff_best, time_gap) %>%
+  filter(schedule_time_diff_best) %>%
   mutate(
     d_i = case_when(
       time_gap < -1 ~ -1 - time_gap,
       time_gap > 5 ~ time_gap - 5,
       time_gap >= -1 & time_gap <= 5 ~ 0
     ),
-    d_over_s = d_i / schedule_time_diff_best
+    status = case_when(
+      time_gap < -1 ~ "early",
+      time_gap > 5 ~ "late",
+      time_gap >= -1 & time_gap <= 5 ~ "on time"
+    )
   )
 
-# Compute index_dt: mean of d_i / s_i as MAE ratio
-index_dt <- index_data %>%
-  group_by(date, route_id) %>%
+index_data_summary <- index_data %>%
+  group_by(route_id, date, merge_group) %>%
   summarise(
-    n = n(),
-    n_on_time = sum(d_i == 0, na.rm = TRUE),
-    mae_ratio = mean(d_over_s, na.rm = TRUE),
+    on_time_count = sum(status == "on time", na.rm = TRUE),
+    late_count    = sum(status == "late", na.rm = TRUE),
+    early_count   = sum(status == "early", na.rm = TRUE),
+    total_schedule_duration = sum(schedule_time_diff_best, na.rm = TRUE),
+    total_d_i = sum(d_i, na.rm = TRUE),
     .groups = "drop"
   ) %>%
   mutate(
-    otp = n_on_time / n,
-    normalised_mae = if_else(mae_ratio >= 1, 1, mae_ratio)
+    d_over_s = total_d_i/total_schedule_duration
+  ) %>%
+  mutate(
+    dominant_status = case_when(
+      on_time_count > late_count & on_time_count > early_count ~ "on time",
+      late_count > early_count & late_count > on_time_count    ~ "late",
+      early_count > late_count & early_count > on_time_count   ~ "early",
+      TRUE ~ "tie"
+    ),
+    overall_status = if_else(dominant_status == "on time", "on_time", "not_on_time")
   )
+
+index_dt <- index_data_summary %>%
+  group_by(date, route_id) %>%
+  summarise(
+    n_on_time = sum(on_time_count, na.rm = TRUE),
+    n_late = sum(late_count, na.rm = TRUE),
+    n_early = sum(early_count, na.rm = TRUE),
+    mae_ratio = mean(d_over_s, na.rm = TRUE),
+    total_schedule_duration = max(total_schedule_duration, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    n = n_on_time + n_late + n_early, # total arrivals
+    otp = n_on_time / n, # proportion on-time
+    normalised_mae = if_else(mae_ratio >= 1, 1, mae_ratio)
+  ) %>%
+  filter(
+    !date %in% c(
+      "2025-04-23", "2025-04-25", "2025-04-28", 
+      "2025-04-29", "2025-04-30", "2025-05-02",
+      "2025-05-05", "2025-05-06", "2025-05-07",
+      "2025-05-08", "2025-05-09", "2025-06-04"
+    )
+  ) # Rapid KL
+# filter(
+#   !date %in% c(
+#     "2025-04-15", "2025-04-16", "2025-04-17", 
+#     "2025-04-18", "2025-04-21", "2025-04-22",
+#     "2025-04-23", "2025-04-25", "2025-04-28",
+#     "2025-04-29", "2025-04-30", "2025-05-02",
+#     "2025-05-05", "2025-05-06", "2025-05-07",
+#     "2025-05-08","2025-05-09")) # MRT
 
 # Preparing dataset for regression
 reg_dt <- index_dt %>%
@@ -447,7 +493,7 @@ reg_dt <- index_dt %>%
     x2_sq = x2^(2),
     log_I = log(I)
   ) %>%
-  dplyr::select(date, route_id,n, x1, x2, I, log_x1, x2_sq, log_I)
+  dplyr::select(date, route_id,n, total_schedule_duration, x1, x2, I, log_x1, x2_sq, log_I)
 
 set.seed(123)  # For reproducibility
 
