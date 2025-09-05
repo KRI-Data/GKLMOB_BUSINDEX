@@ -642,3 +642,66 @@ medoid_by_route_month_wide <- medoid_by_route_month %>%
 
 write.csv(medoid_by_route_month_wide, "Output/Result/I_table_Rapid_KL_relative.csv", row.names = FALSE)
 
+library(scales)
+
+# prepare dataset for stack bar chart for zero I vs non zero I.
+p1 <- medoid_by_route_month %>%
+  group_by(month) %>%
+  summarise(
+    `Zero I` = sum(I_hat == 0, na.rm = TRUE),
+    `Non-Zero I` = sum(I_hat > 0, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  tidyr::pivot_longer(
+    cols = c("Zero I", "Non-Zero I"),
+    names_to = "I_type",
+    values_to = "count"
+  ) %>%
+  group_by(month) %>%
+  mutate(
+    total = sum(count),
+    percent = round(100 * count / total, 1),
+    #label = paste0(comma(count), "\n(", percent, "%)") # For Rapid KL
+    label = paste0(comma(count), " (", percent, "%)") # For MRT
+  ) %>%
+  ungroup() %>%
+  mutate(month = factor(month, levels = sort(unique(month))),
+         I_type = factor(I_type, levels = c("Non-Zero I", "Zero I")) 
+  )
+
+# save data to create combined plot
+write.csv(p1, "Output/Result/Zero_vs_NonZero_I_RapidKL_relative.csv", row.names = FALSE)
+
+# Stack bar chart for zero I vs non zero I.
+ggplot(p1, aes(x = month, y = count, fill = I_type)) +
+  geom_bar(stat = "identity", color = "white", width = 0.85,
+           position = position_stack(reverse = TRUE)) +
+  geom_text(
+    data = subset(p1), #I_type != "Zero I"),   # exclude Zero I
+    aes(label = label, x = month, y = count, fill = I_type),
+    position = position_stack(vjust = 0.5, reverse = TRUE),
+    color = "white", size = 3.5, fontface = "bold"
+  ) + 
+  scale_fill_manual(values = c(
+    "Zero I" = "#004876",
+    "Non-Zero I" = "#FF671F"
+  )) +
+  scale_y_continuous(expand = c(0, 0)) +
+  scale_x_discrete(expand = expansion(add = c(0.02, 0))) +
+  labs(
+    x = "Month",
+    y = NULL,
+    title = NULL
+  ) +
+  guides(fill = guide_legend(title = NULL)) +
+  theme_minimal() +
+  theme(
+    axis.line.x = element_line(color = "black", linewidth = 0.6),
+    axis.line.y = element_blank(),
+    axis.text.y = element_blank(),
+    axis.ticks.y = element_blank(),
+    axis.text.x = element_text(color = "black"),
+    axis.ticks.x = element_line(color = "black"),
+    axis.ticks.length = unit(3, "pt"),
+    panel.grid = element_blank()
+  )
