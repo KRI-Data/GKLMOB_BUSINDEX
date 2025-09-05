@@ -1103,3 +1103,77 @@ compute_medoid <- function(df) {
 medoid_morning <- compute_medoid(route_representation_morning)
 medoid_off     <- compute_medoid(route_representation_off)
 medoid_evening <- compute_medoid(route_representation_evening)
+
+# The box plot for each peak group
+# Morning
+p_morning <- medoid_morning %>%
+  filter(I_hat > 0) %>%
+  ggplot(aes(x = factor(month), y = I_hat)) +
+  geom_boxplot(fill = "#8FAAE5", colour = "#004876") +
+  stat_summary(fun = median, geom = "text", aes(label = round(..y.., 4)),
+               vjust = -0.5, colour = "black", fontface = "bold") +
+  labs(
+    title = "Morning Peak",
+    x = "Month",
+    y = "I"
+  ) +
+  scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
+  theme_minimal() +
+  theme(
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor.x = element_blank(),
+    axis.line.x = element_line(colour = "black"),
+    axis.ticks.x = element_line(colour = "black")
+  )
+
+# Off-peak
+p_off <- medoid_off %>%
+  filter(I_hat > 0) %>%
+  ggplot(aes(x = factor(month), y = I_hat)) +
+  geom_boxplot(fill = "#8FAAE5", colour = "#004876") +
+  stat_summary(fun = median, geom = "text", aes(label = round(..y.., 4)),
+               vjust = -0.5, colour = "black", fontface = "bold") +
+  labs(
+    title = "Off Peak",
+    x = "Month",
+    y = "I"
+  ) +
+  scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
+  theme_minimal() +
+  theme(
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor.x = element_blank(),
+    axis.line.x = element_line(colour = "black"),
+    axis.ticks.x = element_line(colour = "black")
+  )
+
+# Evening
+p_evening <- medoid_evening %>%
+  filter(I_hat > 0) %>%
+  ggplot(aes(x = factor(month), y = I_hat)) +
+  geom_boxplot(fill = "#8FAAE5", colour = "#004876") +
+  stat_summary(fun = median, geom = "text", aes(label = round(..y.., 4)),
+               vjust = -0.5, colour = "black", fontface = "bold") +
+  labs(
+    title = "Evening Peak",
+    x = "Month",
+    y = "I"
+  ) +
+  scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
+  theme_minimal() +
+  theme(
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor.x = element_blank(),
+    axis.line.x = element_line(colour = "black"),
+    axis.ticks.x = element_line(colour = "black")
+  )
+
+print(p2)
+print(p_morning)
+print(p_evening)
+print(p_off)
+
+# download all the result
+write.csv(medoid_morning, "Output/Result/medoid_morning_Rapidkl_cummulative.csv")
+write.csv(medoid_off, "Output/Result/medoid_off_Rapidkl_cummulative.csv")
+write.csv(medoid_evening, "Output/Result/medoid_evening_Rapidkl_cummulative.csv")
