@@ -549,3 +549,44 @@ results <- data.frame(
 
 stargazer(results, summary = FALSE, type = "html",
           out = "Output/Result/test_metrics_Rapid_KL_relative.html")
+
+# Prepare route representation 
+route_representation <- index_dt %>%
+  mutate(
+    x1 = otp,
+    x2 = 1- normalised_mae
+  ) %>%
+  select(date, route_id,n, n_on_time, total_schedule_duration, x1, x2, mae_ratio)
+
+route_representation <- route_representation %>%
+  mutate(
+    log_x1 = log(x1),
+    x2_sq  = x2^2
+  ) %>%
+  mutate(
+    across(c(x1, x2, log_x1, x2_sq, mae_ratio),
+           ~ ifelse(is.na(.), NA, round(., 4)))
+  )
+
+route_representation <- route_representation %>%
+  mutate(
+    log_I_hat = ifelse(x1 == 0 | x2 == 0, NA,
+                       predict(reg_model, newdata = .))
+  ) %>%
+  mutate(
+    across(c(log_I_hat),
+           ~ ifelse(is.na(.), NA, round(., 4)))
+  )
+
+route_representation <- route_representation %>%
+  mutate(
+    I_hat = ifelse(x1 == 0 | x2 == 0, 0, exp(log_I_hat))
+  ) %>%
+  mutate(
+    across(c(I_hat),
+           ~ ifelse(is.na(.), NA, round(., 4)))
+  )
+
+# Add month column first
+route_representation <- route_representation %>%
+  mutate(month = format(as.Date(date), "%Y-%m"))
