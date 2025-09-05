@@ -188,10 +188,9 @@ schedule <- setDT(schedule)
 #  rename(route_code = route_id,
 #         route_id = route_long_name)
 
-
-# Define folder and list of route subfolders
-base_dir <- "Output/Final Matched Data/Rapid KL/2025_04"
-route_folders <- list.dirs(path = base_dir, full.names = FALSE, recursive = FALSE)
+# Define the parent directory and the list of months to process
+parent_dir <- "Output/Final Matched Data/Rapid KL"
+months <- c("2025_04", "2025_05", "2025_06")
 
 # Initialize empty list
 all_results_list <- list()
