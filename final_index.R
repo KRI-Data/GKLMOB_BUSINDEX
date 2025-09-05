@@ -517,6 +517,13 @@ summary(reg_model)
 par(mfrow = c(2, 2))  # 2 rows, 2 columns
 plot(reg_model)
 
+library(stargazer)
+
+stargazer(reg_model,
+          type = "html",
+          out = "Output/Result/Regression_Relative_Rapid_KL.html",
+          dep.var.labels = "log(f(x1, x2))")
+
 # Predicted I vs Actual I
 ggplot(test_reg, aes(x = I, y = I_hat)) +
   geom_point(alpha = 0.5) +
@@ -530,9 +537,15 @@ ggplot(test_reg, aes(x = I, y = I_hat)) +
 
 library(Metrics)
 
-mae(test_reg$I, test_reg$I_hat)
-rmse(test_reg$I, test_reg$I_hat)
-mape(test_reg$I, test_reg$I_hat) * 100
+results <- data.frame(
+  Metric = c("MAE", "RMSE", "MAOE (%)", "R-squared"),
+  Value = c(
+    mae(test_reg$I, test_reg$I_hat),
+    rmse(test_reg$I, test_reg$I_hat),
+    mape(test_reg$I, test_reg$I_hat) * 100,
+    summary(lm(I ~ I_hat, data = test_reg))$r.squared
+  )
+)
 
-
-summary(lm(I ~ I_hat, data = test_reg))$r.squared
+stargazer(results, summary = FALSE, type = "html",
+          out = "Output/Result/test_metrics_Rapid_KL_relative.html")
