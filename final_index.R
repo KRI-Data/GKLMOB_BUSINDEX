@@ -254,6 +254,7 @@ all_results <- rbindlist(all_results_list, use.names = TRUE, fill = TRUE)
 all_counts <- rbindlist(all_counts_list, use.names = TRUE, fill = TRUE)
 
 # Schedule Adjustments & Cleaning
+# For Rapid KL
 # Fix known stop name / ID issues
 all_results <- all_results %>%
   mutate(
@@ -290,6 +291,21 @@ schedule <- schedule %>%
     )
   ) %>%
   ungroup()
+
+# For MRT
+# Get the max stop_sequence per route_id and peak_group
+#max_stops <- schedule %>%
+#  group_by(route_id) %>%
+#  summarise(max_seq = max(stop_sequence, na.rm = TRUE), .groups = "drop")
+
+# Join stop_sequence and peak_group info into all_results
+#all_with_seq <- all_results %>%
+#  left_join(max_stops, by = c("route_id" ))
+
+# Keep rows that are strictly before the last scheduled stop
+#all_results <- all_with_seq %>%
+#  filter(stop_id < max_seq | is.na(stop_id)) %>%
+#  select(colnames(all_results))   # restore only original columns
 
 # Get all unique route IDs
 route_ids <- unique(all_results$route_id)
