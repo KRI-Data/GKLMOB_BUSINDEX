@@ -321,7 +321,7 @@ for (r_id in route_ids) {
   route_data <- all_results %>%
     filter(route_id == r_id) %>%
     mutate(
-      time_diff = as.numeric(arrival_time - start_time, units = "mins"),
+      #time_diff = as.numeric(arrival_time - start_time, units = "mins"), # cummulative, hide if relative time gap
       peak_group = as.numeric(get_peak_group(start_time)),
       row_id = row_number()
     ) %>%
@@ -337,7 +337,8 @@ for (r_id in route_ids) {
   route_schedule <- schedule %>%
     filter(route_id == r_id) %>%
     group_by(route_id, peak_group) %>%
-    mutate(schedule_time_diff = as.numeric(arrival_time - first(arrival_time), units = "mins")) %>%
+    #mutate(schedule_time_diff = as.numeric(arrival_time - first(arrival_time), units = "mins")) %>% # cummulative
+    mutate(schedule_time_diff = as.numeric(difftime(arrival_time, lag(arrival_time), units = "mins"))) %>% # relative
     ungroup()
   
   # Match best schedule row for each data row
@@ -391,7 +392,7 @@ all_counts <- all_counts %>%
 
 # Select relevant columns
 full_data <- final_joined_results %>%
-  select(date, route_id, stop_name, bus_stop_id, peak_group, time_diff, schedule_time_diff_best, time_gap, row_id)
+  select(date, route_id, stop_name, bus_stop_id, peak_group, arrival_time, time_diff, schedule_time_diff_best, time_gap, merge_group)
 
 # Split based on whether schedule_time_diff_best is NA
 data <- full_data %>%
