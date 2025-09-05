@@ -705,3 +705,56 @@ ggplot(p1, aes(x = month, y = count, fill = I_type)) +
     axis.ticks.length = unit(3, "pt"),
     panel.grid = element_blank()
   )
+
+# Calculate median per month
+medians <- medoid_by_route_month %>%
+  filter(I_hat > 0) %>%
+  group_by(month) %>%
+  summarise(med = round(median(I_hat), 4), .groups = "drop")
+
+# Detect outliers per month
+outliers <- medoid_by_route_month %>%
+  filter(I_hat > 0) %>%
+  group_by(month) %>%
+  mutate(
+    Q1 = quantile(I_hat, 0.25),
+    Q3 = quantile(I_hat, 0.75),
+    IQR = Q3 - Q1,
+    is_outlier = I_hat < (Q1 - 1.5 * IQR) | I_hat > (Q3 + 1.5 * IQR)
+  ) %>%
+  filter(is_outlier) %>%
+  ungroup()
+
+# Boxplot with median and outlier labels
+p2 <- medoid_by_route_month %>%
+  filter(I_hat > 0) %>%
+  ggplot(aes(x = factor(month), y = I_hat)) +
+  geom_boxplot(fill = "#8FAAE5", colour = "#004876") +
+  geom_text(
+    data = medians,
+    aes(x = factor(month), y = med, label = round(med, 4)),
+    vjust = -0.5,
+    colour = "black",
+    fontface = "bold"
+  ) +
+  geom_text(
+  data = outliers,
+  aes(label = route_id),
+  hjust = -0.3,
+  size = 3,
+  colour = "black",
+  fontface = "bold",
+  ) +
+  labs(
+    title = NULL,
+    x = "Month",
+    y = "I"
+  ) +
+  scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, 0.2)) +
+  theme_minimal() +
+  theme(
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor.x = element_blank(),
+    axis.line.x = element_line(colour = "black"),
+    axis.ticks.x = element_line(colour = "black")
+  )
