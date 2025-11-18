@@ -32,4 +32,4 @@ Bus bunching occurs when buses that are scheduled to arrive at regular intervals
 
 
 
-## Author : Kelvin Ling Shyan Seng
+## Author : Kelvin Ling Shyan Seng, Gregory Ho Wai Son
