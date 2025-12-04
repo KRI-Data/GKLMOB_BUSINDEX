@@ -31,18 +31,17 @@ npm run dev
 The project is organised as follow:
 
 ```bash
-GKLMOB-BUS-DASHBOARD/
-├── Augmented Schedule/        # Schedule augmented from the GTFS-S.
-├── GTFS/                      # Contain all GTFS file for Rapid KL buses and MRT Feeder buses
-├── Output/                    # Contain all preprocess and analysis result
-├── Bus_preprocess.R           # Preprocess all buses movement and obtain the timestamp when it arrived to designated bus stop
-├── Bus_lane_to_bus_stop.R     # Bind all bus routes information and its bus stop
-├── Bus_schedule.R             # Augment the schedule from GTFS-S
-├── Index.R                    # Construct BPI index and visualise the data    
-├── Merge_rt_static_gtfs.R     # Bind Bus Preprocess result and the bus stop information
-├── README.md                  # Documentation
-└── Test.R                     # Test to check bug
-
+GKLMOB-BUS-BUSINDEX/
+├── Augmented Schedule/         # Schedules augmented from GTFS-S data
+├── GTFS/                       # All GTFS files for Rapid KL buses and MRT Feeder buses
+├── Output/                     # Preprocessed data and analysis results
+├── Bus_preprocess.R            # Preprocess bus movement and extract arrival timestamps at each stop
+├── Bus_lane_to_bus_stop.R      # Link each bus route with its corresponding bus stops
+├── Bus_schedule.R              # Generate augmented schedules from GTFS-S
+├── Index.R                     # Construct the Bus Performance Index (BPI) and visualize results
+├── Merge_rt_static_gtfs.R      # Combine real-time preprocessing output with static bus stop information
+├── README.md                   # Project documentation
+└── Test.R                      # Utility script for debugging and validation
 ```
 
 ------------------------------------------------------------------------
