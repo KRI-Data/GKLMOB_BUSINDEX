@@ -3,6 +3,7 @@
 library(data.table)
 library(geosphere)
 library(lubridate)
+library(stringr)
 library(readxl)
 library(dplyr)
 library(tidyr)
@@ -14,11 +15,70 @@ timer_start <- Sys.time()
 processing_date <- "2025_05-30"
 
 # Construct GTFS_RT filename dynamically
-gtfs_rt_file <- sprintf("GTFS/GTFS_RT/bus_positions_%s.csv", processing_date)
+# mrt_positions_%s for MRT Feeder (april to june)
+# bus_positions_%s for Rapid KL (april to june)
+# %s june onwards for both MRT Feeder and Rapid KL
+# Change the month accordingly
+gtfs_rt_file <- sprintf("GTFS/GTFS_RT/Rapid KL/2025_05/bus_positions_%s.csv", processing_date)
 
 # Load GTFS_RT
 gtfs_rt <- fread(gtfs_rt_file)
 gtfs_rt <- as.data.table(gtfs_rt)
+
+# For MRT
+#gtfs_rt <- gtfs_rt[
+#  order(malaysia_time), 
+#  start_time_sec := as.integer(
+#    hour(malaysia_time[1]) * 3600 +
+#      minute(malaysia_time[1]) * 60 +
+#      second(malaysia_time[1])
+#  ), 
+#  by = .(route_id, trip_id)
+#]
+
+#gtfs_rt[, shift_id := 1 + cumsum(start_time_sec != shift(start_time_sec, type = "lag", fill = first(start_time_sec))), 
+#        by = .(route_id, vehicle_id)]
+
+# Add gps_id per vehicle per route
+#gtfs_rt[, gps_id := seq_len(.N), by = .(route_id, vehicle_id, shift_id)]
+
+# Define summary file path
+summary_file <- "Output/test/raw metadata/raw_metada_Rapid_KL_07.csv"
+
+# Extract date string from the filename (e.g., 2025_04-02)
+date_str <- str_extract(
+  basename(gtfs_rt_file),
+  "\\d{4}[-_]\\d{2}[-_]\\d{2}"
+)
+
+date_str <- str_replace_all(date_str, "[-_]", "_")
+
+# Create a summary row from current gtfs_rt
+gtfs_summary <- data.table(
+  file        = basename(gtfs_rt_file),
+  date        = date_str,
+  rows        = nrow(gtfs_rt),
+  start_time  = min(gtfs_rt$malaysia_time, na.rm = TRUE),
+  end_time    = max(gtfs_rt$malaysia_time, na.rm = TRUE),
+  num_routes  = uniqueN(gtfs_rt$route_id)
+)
+
+# Check if file exists
+if (file.exists(summary_file)) {
+  # Read existing data
+  summary_dt <- fread(summary_file)
+  # Append new row
+  summary_dt <- rbind(summary_dt, gtfs_summary, fill = TRUE)
+} else {
+  # Start new table
+  summary_dt <- gtfs_summary
+}
+
+# Save updated summary back to CSV
+dir.create(dirname(summary_file), recursive = TRUE, showWarnings = FALSE)
+fwrite(summary_dt, summary_file)
+
+# For Rapid KL
 gtfs_rt <- gtfs_rt[, start_time_sec := hour(hms(start_time)) * 3600 +
                        minute(hms(start_time)) * 60 +
                        second(hms(start_time))]
@@ -34,18 +94,17 @@ gtfs_rt[, gps_id := seq_len(.N), by = .(route_id, vehicle_id, shift_id)]
 # 'gps_id': Assign a sequential row number within each (route_id, vehicle_id, shift_id) group.
 
 # Load GTFS_S files
-bus.stop <- fread('GTFS/GTFS_S/bus_lanes_to_bus_stop_locs.csv')
-routes <- fread('GTFS/GTFS_S/routes.txt', sep = ",")
-stop_id <- fread('GTFS/GTFS_S/stops.txt', sep = ",")
-bus.stop.sequence <- fread('GTFS/GTFS_S//stop_times.txt', sep = ",")
+bus.stop <- fread('GTFS/GTFS_S/Rapid_KL/bus_route_to_bus_stop_lane.csv')
 
-# Add more information on bus.stop with route_id and stop_id using joins on route_short_name and stop_name
-# Select relevant columns
+# Only for MRT 
+#bus.stop <- bus.stop %>%
+#  rename(bus_stop_id = stop_id,
+#         route_code = route_id,
+#         route_id = route_long_name)
+
+# Only for Rapid KL
 bus.stop <- bus.stop %>%
-  left_join(routes %>% select(route_short_name, route_id), by = "route_short_name") %>%
-  left_join(stop_id %>% select(stop_id, stop_name), by = "stop_name") %>%
-  rename(bus_stop_id = stop_id) %>%
-  select(route_id, route_short_name, stop_name, bus_stop_id, stop_lat, stop_lon)
+  rename(bus_stop_id = stop_id)
 
 # Filter to include only stops for routes present in GTFS_RT
 bus.stop <- bus.stop[route_id %in% gtfs_rt$route_id,
@@ -257,7 +316,7 @@ process_route_all_shifts <- function(route_to_run, gtfs_rt, bus.stop) {
 # Chunked Processing by Route (one folder per route)
 
 # Define main output directory
-main_output_dir <- "Output/Processed data/Rapid KL/2025_05"
+main_output_dir <- "Output/Processed data/Rapid KL/2025_09"
 dir.create(main_output_dir, showWarnings = FALSE, recursive = TRUE)
 
 # Get all valid route IDs present in both bus.stop and gtfs_rt
