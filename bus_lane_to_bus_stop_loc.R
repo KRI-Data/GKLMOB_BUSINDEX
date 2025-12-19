@@ -44,3 +44,27 @@ dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
 
 # Write the file
 fwrite(final_trips, output_file)
+
+# MRT Feeder
+# Extract info from trip_id (e.g., "weekend_S4060_S406002_0") 
+stop_times <- stop_times %>%
+  left_join(trips %>% select(route_id, trip_id), by = "trip_id")
+
+stop_times <- stop_times %>%
+  left_join(routes %>% select(route_id, route_long_name), by = "route_id") %>%
+  select(route_long_name, route_id, trip_id, arrival_time, departure_time, stop_id, stop_sequence, stop_headsign)
+
+final_trips <- stop_times %>%
+  left_join(stops, by = "stop_id") %>%
+  select(route_long_name, route_id, trip_id, stop_sequence, stop_code, stop_name, stop_id, stop_lat, stop_lon, arrival_time) %>%
+  rename(trip_index = trip_id)
+
+# Set path
+output_dir <- "GTFS/GTFS_S/MRT Feeder"
+output_file <- file.path(output_dir, "bus_route_to_bus_lane_MRT_Feeder.csv")
+
+# Ensure the directory exists
+dir.create(output_dir, showWarnings = FALSE, recursive = TRUE)
+
+# Write the file
+fwrite(final_trips, output_file)
