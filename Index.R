@@ -1144,6 +1144,7 @@ date_lookup <- data.table(index = seq_along(all_dates), date = all_dates)
 # Store daily total summaries
 all_summary_points <- list()
 
+# These indicate unreliable OTP region based on TCQSM
 # Region where On-Time < 0.7 (red shade)
 low_on_time_region <- data.frame(
   early_freq_ratio = c(100, 0, 0, 30),
@@ -1151,6 +1152,7 @@ low_on_time_region <- data.frame(
   on_time_freq_ratio = c(0, 0, 70, 70)
 )
 
+# These indicate reliable OTP region based on TCQSM
 # Region where On-Time >= 0.7 (green shade)
 high_on_time_region <- data.frame(
   early_freq_ratio = c(0, 30, 0),
