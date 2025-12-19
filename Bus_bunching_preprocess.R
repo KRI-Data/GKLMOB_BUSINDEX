@@ -94,18 +94,17 @@ gtfs_rt[, gps_id := seq_len(.N), by = .(route_id, vehicle_id, shift_id)]
 # 'gps_id': Assign a sequential row number within each (route_id, vehicle_id, shift_id) group.
 
 # Load GTFS_S files
-bus.stop <- fread('GTFS/GTFS_S/bus_lanes_to_bus_stop_locs.csv')
-routes <- fread('GTFS/GTFS_S/routes.txt', sep = ",")
-stop_id <- fread('GTFS/GTFS_S/stops.txt', sep = ",")
-bus.stop.sequence <- fread('GTFS/GTFS_S//stop_times.txt', sep = ",")
+bus.stop <- fread('GTFS/GTFS_S/Rapid_KL/bus_route_to_bus_stop_lane.csv')
 
-# Add more information on bus.stop with route_id and stop_id using joins on route_short_name and stop_name
-# Select relevant columns
+# Only for MRT 
+#bus.stop <- bus.stop %>%
+#  rename(bus_stop_id = stop_id,
+#         route_code = route_id,
+#         route_id = route_long_name)
+
+# Only for Rapid KL
 bus.stop <- bus.stop %>%
-  left_join(routes %>% select(route_short_name, route_id), by = "route_short_name") %>%
-  left_join(stop_id %>% select(stop_id, stop_name), by = "stop_name") %>%
-  rename(bus_stop_id = stop_id) %>%
-  select(route_id, route_short_name, stop_name, bus_stop_id, stop_lat, stop_lon)
+  rename(bus_stop_id = stop_id)
 
 # Filter to include only stops for routes present in GTFS_RT
 bus.stop <- bus.stop[route_id %in% gtfs_rt$route_id,
