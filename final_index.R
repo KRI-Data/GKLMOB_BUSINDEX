@@ -328,6 +328,68 @@ cycle_time <- all_results %>%
 #                      "2025-05-05", "2025-05-06", "2025-05-07",
 #                      "2025-05-08","2025-05-09")) # MRT
 
+# --------- General summaries --------------#
+daily_median <- cycle_time %>%
+  group_by(route_id, date) %>%
+  summarise(
+    median_cycle_duration = median(cycle_duration, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# 2. Overall median per route (across all days)
+route_median <- daily_median %>%
+  group_by(route_id) %>%
+  summarise(
+    overall_median_cycle = median(median_cycle_duration, na.rm = TRUE),
+    .groups = "drop"
+  )
+
+# 3. Grand overall median (across all routes)
+grand_median <- route_median %>%
+  summarise(
+    overall_median_all_routes = median(overall_median_cycle, na.rm = TRUE)
+  )
+
+buses_per_day_route <- all_results %>%
+  group_by(date, route_id) %>%
+  summarise(n_buses = n_distinct(vehicle_id), .groups = "drop")
+
+routes_per_day <- all_results %>%
+  group_by(date) %>%
+  summarise(n_routes = n_distinct(route_id), .groups = "drop")
+
+per_day_per_route <- all_results %>%
+  group_by(date, route_id) %>%
+  summarise(
+    n_buses  = n_distinct(vehicle_id),
+    n_cycles = n_distinct(merge_group),
+    .groups = "drop"
+  )
+
+per_day <- per_day_per_route %>%
+  group_by(date) %>%
+  summarise(
+    n_routes = n_distinct(route_id),
+    n_buses  = sum(n_buses),
+    .groups = "drop"
+  ) %>%
+  filter(!date %in% c("2025-04-23", "2025-04-25", "2025-04-28", 
+                      "2025-04-29", "2025-04-30", "2025-05-02",
+                      "2025-05-05", "2025-05-06", "2025-05-07",
+                      "2025-05-08", "2025-05-09", "2025-06-04")) # Rapid KL
+#  filter(!date %in% c("2025-04-15", "2025-04-16", "2025-04-17", 
+#                      "2025-04-18", "2025-04-21", "2025-04-22",
+#                      "2025-04-23", "2025-04-25", "2025-04-28",
+#                      "2025-04-29", "2025-04-30", "2025-05-02",
+#                      "2025-05-05", "2025-05-06", "2025-05-07",
+#                      "2025-05-08","2025-05-09")) # MRT
+
+#write.csv(per_day,
+#          "Output/test/Count/summary_Rapid_KL.csv",
+#          row.names = FALSE)
+
+#---------------------------------#
+
 # Get all unique route IDs
 route_ids <- unique(all_results$route_id)
 
