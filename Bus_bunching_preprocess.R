@@ -15,19 +15,32 @@ timer_start <- Sys.time()
 processing_date <- "2025_05-30"
 
 # Construct GTFS_RT filename dynamically
-gtfs_rt_file <- sprintf("GTFS/GTFS_RT/bus_positions_%s.csv", processing_date)
+# mrt_positions_%s for MRT Feeder (april to june)
+# bus_positions_%s for Rapid KL (april to june)
+# %s june onwards for both MRT Feeder and Rapid KL
+# Change the month accordingly
+gtfs_rt_file <- sprintf("GTFS/GTFS_RT/Rapid KL/2025_09/%s.csv", processing_date)
 
 # Load GTFS_RT
 gtfs_rt <- fread(gtfs_rt_file)
 gtfs_rt <- as.data.table(gtfs_rt)
-gtfs_rt <- gtfs_rt[, start_time_sec := hour(hms(start_time)) * 3600 +
-                       minute(hms(start_time)) * 60 +
-                       second(hms(start_time))]
-gtfs_rt[, shift_id := 1 + cumsum(start_time_sec != shift(start_time_sec, type = "lag", fill = first(start_time_sec))), 
-         by = .(route_id, vehicle_id)]
+
+# For MRT
+#gtfs_rt <- gtfs_rt[
+#  order(malaysia_time), 
+#  start_time_sec := as.integer(
+#    hour(malaysia_time[1]) * 3600 +
+#      minute(malaysia_time[1]) * 60 +
+#      second(malaysia_time[1])
+#  ), 
+#  by = .(route_id, trip_id)
+#]
+
+#gtfs_rt[, shift_id := 1 + cumsum(start_time_sec != shift(start_time_sec, type = "lag", fill = first(start_time_sec))), 
+#        by = .(route_id, vehicle_id)]
 
 # Add gps_id per vehicle per route
-gtfs_rt[, gps_id := seq_len(.N), by = .(route_id, vehicle_id, shift_id)]
+#gtfs_rt[, gps_id := seq_len(.N), by = .(route_id, vehicle_id, shift_id)]
 
 # 'start_time_sec': Convert 'start_time' to total seconds since 00:00:00 (military time).
 # 'shift_id': Within each (route_id, vehicle_id) group,identify distinct shift by assign an increasing number 
