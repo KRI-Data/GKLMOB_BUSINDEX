@@ -42,6 +42,42 @@ gtfs_rt <- as.data.table(gtfs_rt)
 # Add gps_id per vehicle per route
 #gtfs_rt[, gps_id := seq_len(.N), by = .(route_id, vehicle_id, shift_id)]
 
+# Define summary file path
+summary_file <- "Output/test/raw metadata/raw_metada_Rapid_KL_07.csv"
+
+# Extract date string from the filename (e.g., 2025_04-02)
+date_str <- str_extract(
+  basename(gtfs_rt_file),
+  "\\d{4}[-_]\\d{2}[-_]\\d{2}"
+)
+
+date_str <- str_replace_all(date_str, "[-_]", "_")
+
+# Create a summary row from current gtfs_rt
+gtfs_summary <- data.table(
+  file        = basename(gtfs_rt_file),
+  date        = date_str,
+  rows        = nrow(gtfs_rt),
+  start_time  = min(gtfs_rt$malaysia_time, na.rm = TRUE),
+  end_time    = max(gtfs_rt$malaysia_time, na.rm = TRUE),
+  num_routes  = uniqueN(gtfs_rt$route_id)
+)
+
+# Check if file exists
+if (file.exists(summary_file)) {
+  # Read existing data
+  summary_dt <- fread(summary_file)
+  # Append new row
+  summary_dt <- rbind(summary_dt, gtfs_summary, fill = TRUE)
+} else {
+  # Start new table
+  summary_dt <- gtfs_summary
+}
+
+# Save updated summary back to CSV
+dir.create(dirname(summary_file), recursive = TRUE, showWarnings = FALSE)
+fwrite(summary_dt, summary_file)
+
 # 'start_time_sec': Convert 'start_time' to total seconds since 00:00:00 (military time).
 # 'shift_id': Within each (route_id, vehicle_id) group,identify distinct shift by assign an increasing number 
 # each time 'start_time_sec' changes.
