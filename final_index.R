@@ -1389,6 +1389,16 @@ for (m in months_list) {
   
   # Plot
   p_route_ratio <- ggtern() +
+    # Red shaded area
+    geom_polygon(data = low_on_time_region,
+                 aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio),
+                 fill = "red", alpha = 0.2, color = NA) +
+    
+    # Green shaded area
+    geom_polygon(data = high_on_time_region,
+                 aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio),
+                 fill = "green", alpha = 0.2, color = NA) +
+
     geom_point(data = medoid_month,
                aes(x = early_freq_ratio,
                    y = late_freq_ratio,
@@ -1410,7 +1420,7 @@ for (m in months_list) {
                        values = c("Route" = 16, "Overall" = 8)) +
     theme_minimal() +
     labs(
-      title = paste("Ternary Plot of Delay Ratios by Route -", m),
+      title = paste("Ternary Plot of Daily Ratios by Route -", m),
       T = "Late",
       L = "Early",
       R = "On-Time"
