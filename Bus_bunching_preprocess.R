@@ -3,6 +3,7 @@
 library(data.table)
 library(geosphere)
 library(lubridate)
+library(stringr)
 library(readxl)
 library(dplyr)
 library(tidyr)
