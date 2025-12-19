@@ -19,7 +19,7 @@ processing_date <- "2025_05-30"
 # bus_positions_%s for Rapid KL (april to june)
 # %s june onwards for both MRT Feeder and Rapid KL
 # Change the month accordingly
-gtfs_rt_file <- sprintf("GTFS/GTFS_RT/Rapid KL/2025_09/%s.csv", processing_date)
+gtfs_rt_file <- sprintf("GTFS/GTFS_RT/Rapid KL/2025_05/bus_positions_%s.csv", processing_date)
 
 # Load GTFS_RT
 gtfs_rt <- fread(gtfs_rt_file)
@@ -316,7 +316,7 @@ process_route_all_shifts <- function(route_to_run, gtfs_rt, bus.stop) {
 # Chunked Processing by Route (one folder per route)
 
 # Define main output directory
-main_output_dir <- "Output/Processed data/Rapid KL/2025_05"
+main_output_dir <- "Output/Processed data/Rapid KL/2025_09"
 dir.create(main_output_dir, showWarnings = FALSE, recursive = TRUE)
 
 # Get all valid route IDs present in both bus.stop and gtfs_rt
