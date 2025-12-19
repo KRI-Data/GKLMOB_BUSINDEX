@@ -578,6 +578,29 @@ reg_dt <- index_dt %>%
   ) %>%
   dplyr::select(date, route_id,n, total_schedule_duration, x1, x2, I, log_x1, x2_sq, log_I)
 
+# split data for regression and the latest data for dashboard
+
+reg_dt_train_test <- index_dt %>%
+  filter(date < as.Date("2025-07-01"))
+
+reg_dt_new <- index_dt %>%
+  filter(date >= as.Date("2025-07-01"))
+
+# Preparing dataset for regression
+reg_dt <- reg_dt_train_test %>%
+  mutate(
+    x1 = otp,
+    x2 = 1- normalised_mae,
+    I = x1 * x2
+  ) %>%
+  filter(I > 0) %>% # to avoid log(0)
+  mutate(
+    log_x1 = log(x1),
+    x2_sq = x2^(2),
+    log_I = log(I)
+  ) %>%
+  dplyr::select(date, route_id,n,total_schedule_duration, x1, x2, I, log_x1, x2_sq, log_I)
+
 set.seed(123)  # For reproducibility
 
 # Shuffle and assign row indices
