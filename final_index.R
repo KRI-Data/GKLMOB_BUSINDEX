@@ -1279,6 +1279,15 @@ p_month <- ggtern(combined_df, aes(x = early_freq_ratio,
                                    z = on_time_freq_ratio,
                                    color = type,
                                    shape = type)) +
+  # Red shaded area
+  geom_polygon(data = low_on_time_region,
+               aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio),
+               inherit.aes= FALSE, fill = "red", alpha = 0.2, color = NA) +
+  
+  # Green shaded area
+  geom_polygon(data = high_on_time_region,
+               aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio),
+               inherit.aes= FALSE, fill = "green", alpha = 0.2, color = NA) +
   geom_point(size = 3, alpha = 0.8) +
   scale_shape_manual(
     name = "Type",
