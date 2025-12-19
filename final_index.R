@@ -821,6 +821,88 @@ medoid_by_route_month <- medoid_by_route_month %>%
     `normalised mae ratio` = x2
   )
 
+#----------- Apply lm on the reg_dt_new ---------------- #
+
+new_dt <- reg_dt_new %>%
+  mutate(
+    x1 = otp,
+    x2 = 1- normalised_mae
+  ) %>%
+  select(date, route_id,n, n_on_time, n_early, n_late, total_schedule_duration, x1, x2, mae_ratio)
+
+new_dt <- new_dt %>%
+  mutate(
+    log_x1 = log(x1),
+    x2_sq  = x2^2
+  ) %>%
+  mutate(
+    across(c(x1, x2, log_x1, x2_sq, mae_ratio),
+           ~ ifelse(is.na(.), NA, round(., 4)))
+  )
+
+new_dt <- new_dt %>%
+  mutate(
+    log_I_hat = ifelse(x1 == 0 | x2 == 0, NA,
+                       predict(reg_model, newdata = .))
+  ) %>%
+  mutate(
+    across(c(log_I_hat),
+           ~ ifelse(is.na(.), NA, round(., 4)))
+  )
+
+new_dt <- new_dt %>%
+  mutate(
+    I_hat = ifelse(x1 == 0 | x2 == 0, 0, exp(log_I_hat))
+  ) %>%
+  mutate(
+    across(c(I_hat),
+           ~ ifelse(is.na(.), NA, round(., 4)))
+  )
+
+# Add month column first
+new_dt <- new_dt %>%
+  mutate(month = format(as.Date(date), "%Y-%m"))
+
+library(cluster)
+
+# Compute medoid per group and keep full row
+medoid_by_route_month_new <- new_dt %>%
+  group_by(route_id, month) %>%
+  group_modify(~ {
+    values <- .x$I_hat
+    if (length(values) == 1) {
+      return(.x)  # Only one row, return it
+    } else {
+      medoid_idx <- pam(as.matrix(values), k = 1)$id.med
+      return(.x[medoid_idx, ])
+    }
+  }) %>%
+  ungroup() %>%
+  select(route_id, month, date, n, n_on_time, n_early, n_late, total_schedule_duration, x1, log_x1, mae_ratio, x2, log_I_hat, I_hat)
+
+monthly_route_sd_mae_ratio_new <- new_dt %>%
+  group_by(route_id, month) %>%
+  summarise(
+    sd_mae_ratio = sd(mae_ratio, na.rm = TRUE)
+  ) %>%
+  ungroup()  # <- add () here
+
+medoid_by_route_month_new <- medoid_by_route_month_new %>%
+  left_join(
+    monthly_route_sd_mae_ratio_new %>%
+      select(route_id, month, sd_mae_ratio),
+    by = c("route_id", "month")
+  )
+
+medoid_by_route_month_new <- medoid_by_route_month_new %>%
+  select(route_id, total_schedule_duration, date, month, n, n_on_time, n_early, n_late, x1, log_x1, mae_ratio, sd_mae_ratio, x2, log_I_hat, I_hat) %>%
+  rename(
+    otp = x1,
+    `1 - normalised mae ratio` = x2
+  )
+
+#------------------------------------------ #
+
 # prepare I for route by month
 medoid_by_route_month_wide <- medoid_by_route_month %>%
   select(route_id, month, I_hat) %>%
