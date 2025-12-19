@@ -903,6 +903,121 @@ medoid_by_route_month_new <- medoid_by_route_month_new %>%
 
 #------------------------------------------ #
 
+#---------------- Dashboard/storytelling purposes (add route name) ------------------#
+
+route <- fread("GTFS/GTFS_S/Rapid KL/routes.txt") # Applicable for Rapid KL only
+
+medoid_by_route_month <- medoid_by_route_month %>%
+  left_join(
+    route %>% select(route_id, route_short_name, route_long_name),
+    by = "route_id"
+  )
+
+medoid_by_route_month <- medoid_by_route_month %>%
+  relocate(route_short_name, route_long_name, .before = route_id)
+
+medoid_by_route_month_new <- medoid_by_route_month_new %>%
+  left_join(
+    route %>%
+      mutate(route_id = as.character(route_id)) %>%
+      select(route_id, route_short_name, route_long_name),
+    by = "route_id"
+  )
+
+medoid_by_route_month_new <- medoid_by_route_month_new %>%
+  relocate(route_short_name, route_long_name, .before = route_id)
+
+# Save BPI data
+write.csv(medoid_by_route_month_new, "Output/Result/BPI_Rapid_KL_2025_07_to_2025_11.csv", row.names = FALSE)
+
+# Extract the date and route from medoid_by_route_month
+route_date <- medoid_by_route_month %>%
+  select(date, route_id)
+
+filtered_index_data <- index_data %>%
+  semi_join(route_date, by = c("date", "route_id"))
+
+status_summary <- filtered_index_data %>%
+  mutate(month = format(as.Date(date), "%Y-%m")) %>%
+  count(month, route_id, stop_name, status) %>%
+  pivot_wider(
+    names_from = status,
+    values_from = n,
+    values_fill = 0
+  )
+
+route_date_new <- medoid_by_route_month_new %>%
+  select(date, route_id)
+
+filtered_index_data_new <- index_data %>%
+  filter(date >= as.Date("2025-07-01")) %>%
+  semi_join(route_date_new, by = c("date", "route_id"))
+
+status_summary_new <- filtered_index_data_new %>%
+  mutate(month = format(as.Date(date), "%Y-%m")) %>%
+  count(month, route_id, stop_name, status) %>%
+  pivot_wider(
+    names_from = status,
+    values_from = n,
+    values_fill = 0
+  )
+
+# For Rapid KL only
+status_summary <- status_summary %>%
+  left_join(
+    route %>% select(route_id, route_short_name, route_long_name),
+    by = "route_id"
+  )
+
+status_summary <- status_summary %>%
+  relocate(route_short_name, route_long_name, .before = route_id)
+
+# Save Stop OTP
+write.csv(status_summary_new, "Output/Result/Stop_OTP_MRT_Feeder_2025_07_to_2025_11.csv", row.names = FALSE)
+
+# For Rapid KL only (MRT just need to save new)
+route_representation <- route_representation %>%
+  left_join(
+    route %>% select(route_id, route_short_name, route_long_name),
+    by = "route_id"
+  )
+
+route_representation <- route_representation %>%
+  relocate(route_short_name, route_long_name, .before = route_id)
+
+# Save daily BPI
+write.csv(route_representation, "Output/Result/Daily_BPI_Rapid_KL_relative_new.csv", row.names = FALSE)
+
+# Save 2 April result
+data_02_04 <- route_representation %>%
+  filter(date == "2025-04-02")
+
+data_02_04 <- data_02_04 %>%
+  left_join(
+    route %>% select(route_id, route_short_name, route_long_name),
+    by = "route_id"
+  )
+
+data_02_04 <- data_02_04 %>%
+  relocate(route_short_name, route_long_name, .before = route_id)
+
+data_02_04 <- data_02_04 %>%
+  select(route_id,route_short_name, route_long_name, total_schedule_duration, date, n, n_on_time, n_early, n_late, x1, log_x1, mae_ratio, x2, log_I_hat, I_hat) %>%
+  rename(
+    `route ID` = route_id,
+    `route short name` = route_short_name,
+    `route long name` = route_long_name,
+    otp = x1,
+    `1 - normalised mae ratio` = x2,
+    `log(BPI)` = log_I_hat,
+    `BPI` = I_hat
+  )
+
+# Save 04/02 result
+#write.csv(data_02_04, "Output/Result/Rapid_KL_relative_04_02.csv", row.names = FALSE)
+
+#-----------------------------------------------------#
+
 # prepare I for route by month
 medoid_by_route_month_wide <- medoid_by_route_month %>%
   select(route_id, month, I_hat) %>%
