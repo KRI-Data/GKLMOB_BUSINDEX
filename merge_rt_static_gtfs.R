@@ -156,7 +156,7 @@ if (nrow(missing_routes) > 0) {
   missing_routes[, date := specified_date]
   
   # Path to the log file
-  log_file <- "Output/test/missing/missing log/missing_routes_log_2025_04.csv"
+  log_file <- "Output/test/missing/missing log/missing_routes_log_2025_04_Rapid_KL.csv" # change the operator and month here
   dir.create(dirname(log_file), showWarnings = FALSE, recursive = TRUE)
   
   # Load existing log if it exists
