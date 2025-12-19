@@ -621,6 +621,7 @@ train_reg <- reg_dt %>% filter(row_id %in% train_indices)
 test_reg  <- reg_dt %>% filter(row_id %in% test_indices)
 
 reg_model <- lm(log_I ~ log_x1 + x2_sq + x2, data = train_reg)
+rapid_model <- reg_model
 summary(reg_model)
 par(mfrow = c(2, 2))  # 2 rows, 2 columns
 plot(reg_model)
@@ -643,6 +644,13 @@ ggplot(test_reg, aes(x = I, y = I_hat)) +
   ) +
   theme_minimal()
 
+# Predicted log_I vs Actual log_I
+ggplot(test_reg, aes(x = log_I, y = log_I_hat)) +
+  geom_point(alpha = 0.5) +
+  geom_abline(slope = 1, intercept = 0, color = "red", linetype = "dashed") +
+  labs(title = "Predicted vs Actual (Test Set)", x = "Actual log_I", y = "Predicted log_I") +
+  theme_minimal()
+
 #------ Temporal Holdout Validation ----------------#
 train_reg <- reg_dt %>%
   filter(month(date) %in% c(4, 5))
@@ -651,7 +659,7 @@ test_reg <- reg_dt %>%
   filter(month(date) == 6)
 
 reg_model <- lm(log_I ~ log_x1 + x2_sq + x2, data = train_reg)
-mrt_model <- reg_model
+rapid_model <- reg_model
 summary(reg_model)
 par(mfrow = c(2, 2))  # 2 rows, 2 columns
 plot(reg_model)
@@ -692,8 +700,44 @@ results <- data.frame(
   )
 )
 
+rapid_results <- results
+
 stargazer(results, summary = FALSE, type = "html",
           out = "Output/Result/test_metrics_Rapid_KL_relative.html")
+
+#--------#
+# combine reg result and test results
+
+stargazer(
+  rapid_model,
+  mrt_model,
+  type = "latex",
+  out = "Output/Result/temporal_Regression_Relative.tex",
+  dep.var.labels = "log(f(OTP, \\tilde{r}_{\\mathrm{MAE}}))",
+  covariate.labels = c("log(OTP)", "\\tilde{r}_{\\mathrm{MAE}}^{2}", "\\tilde{r}_{\\mathrm{MAE}}"),
+  column.labels = c("Rapid KL Bus service", "Rapid KL MRT Feeder service"),
+  model.numbers = FALSE
+)
+
+# assuming rapid_results and mrt_results each have columns: Metric, Value
+combined <- data.frame(
+  Metric = rapid_results$Metric,
+  "Rapid KL Bus service" = rapid_results$Value,
+  "Rapid KL MRT Feeder service" = mrt_results$Value,
+  stringsAsFactors = FALSE
+)
+
+# print with stargazer (Metric will appear as a normal column)
+library(stargazer)
+stargazer(
+  combined,
+  summary = FALSE,
+  type = "latex",
+  out = "Output/Result/temporal_Model_test_relative.tex",
+  digits = 3
+)
+
+#-------#
 
 # Prepare route representation 
 route_representation <- index_dt %>%
