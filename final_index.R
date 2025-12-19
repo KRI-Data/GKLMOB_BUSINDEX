@@ -1026,7 +1026,7 @@ medoid_by_route_month_wide <- medoid_by_route_month %>%
     values_from = I_hat
   )
 
-write.csv(medoid_by_route_month_wide, "Output/Result/I_table_Rapid_KL_relative.csv", row.names = FALSE)
+#write.csv(medoid_by_route_month_wide, "Output/Result/I_table_Rapid_KL_relative.csv", row.names = FALSE)
 
 library(scales)
 
@@ -1056,7 +1056,7 @@ p1 <- medoid_by_route_month %>%
   )
 
 # save data to create combined plot
-write.csv(p1, "Output/Result/Zero_vs_NonZero_I_RapidKL_relative.csv", row.names = FALSE)
+#write.csv(p1, "Output/Result/Zero_vs_NonZero_I_RapidKL_relative.csv", row.names = FALSE)
 
 # Stack bar chart for zero I vs non zero I.
 ggplot(p1, aes(x = month, y = count, fill = I_type)) +
@@ -1157,6 +1157,20 @@ date_lookup <- data.table(index = seq_along(all_dates), date = all_dates)
 # Store daily total summaries
 all_summary_points <- list()
 
+# Region where On-Time < 0.7 (red shade)
+low_on_time_region <- data.frame(
+  early_freq_ratio = c(100, 0, 0, 30),
+  late_freq_ratio  = c(0, 100, 30, 0),
+  on_time_freq_ratio = c(0, 0, 70, 70)
+)
+
+# Region where On-Time >= 0.7 (green shade)
+high_on_time_region <- data.frame(
+  early_freq_ratio = c(0, 30, 0),
+  late_freq_ratio  = c(30, 0, 0),
+  on_time_freq_ratio = c(70, 70, 100)
+)
+
 for (i in seq_along(all_dates)) {
   d <- all_dates[i]
   day_dt <- index_dt[date == d]
@@ -1201,6 +1215,14 @@ for (i in seq_along(all_dates)) {
   
   # Plot ternary plot for routes + daily total
   p <- ggtern(per_route_df, aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio)) +
+    # Red shaded area
+    geom_polygon(data = low_on_time_region,
+                 aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio),
+                 inherit.aes= FALSE, fill = "red", alpha = 0.2, color = NA) +
+    # Green shaded area
+    geom_polygon(data = high_on_time_region,
+                 aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio),
+                 inherit.aes= FALSE, fill = "green", alpha = 0.2, color = NA) +
     geom_point(aes(color = "Route", shape = "Route"), alpha = 0.7, size = 3, show.legend = TRUE) +
     geom_point(data = daily_totals_df,
                aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio,
