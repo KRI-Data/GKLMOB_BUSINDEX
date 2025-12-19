@@ -311,18 +311,9 @@ schedule <- schedule %>%
 
 # date with incomplete dataset
 
-rapid_date <- c("2025-04-23", "2025-04-25", "2025-04-28", 
-                "2025-04-29", "2025-04-30", "2025-05-02",
-                "2025-05-05", "2025-05-06", "2025-05-07",
-                "2025-05-08", "2025-05-09", "2025-06-04") 
+rapid_date <- read.csv("Rapid_KL_date.csv", header = FALSE, stringsAsFactors = FALSE)[[1]]
 
-#mrt_date <- c("2025-04-15", "2025-04-16", "2025-04-17", 
-#               "2025-04-18", "2025-04-21", "2025-04-22",
-#               "2025-04-23", "2025-04-25", "2025-04-28",
-#               "2025-04-29", "2025-04-30", "2025-05-02",
-#               "2025-05-05", "2025-05-06", "2025-05-07",
-#               "2025-05-08","2025-05-09")
-
+mrt_date <- read.csv("MRT_Feeder_date.csv", header = FALSE, stringsAsFactors = FALSE)[[1]]
 # Add cycle time for each route to check duration
 cycle_time <- all_results %>%
   group_by(route_id, vehicle_id, date, merge_group) %>%
