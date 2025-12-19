@@ -176,7 +176,7 @@ process_file <- function(file_path, stop_reference) {
 schedule <- fread('Augmented Schedule/Augmented Schedule.csv')
 schedule <- setDT(schedule)
 
-# Only for MRT
+#--------- Only for MRT ------------#
 #route <- fread("GTFS/GTFS_S/MRT Feeder/routes.txt")
 
 #schedule <- schedule %>%
@@ -188,9 +188,11 @@ schedule <- setDT(schedule)
 #  rename(route_code = route_id,
 #         route_id = route_long_name)
 
+#-----------------------------------#
+
 # Define the parent directory and the list of months to process
 parent_dir <- "Output/Final Matched Data/Rapid KL"
-months <- c("2025_04", "2025_05", "2025_06")
+months <- c("2025_04", "2025_05", "2025_06") # Add new month dataset if needed
 
 # Initialize empty list
 all_results_list <- list()
@@ -306,6 +308,25 @@ schedule <- schedule %>%
 #all_results <- all_with_seq %>%
 #  filter(stop_id < max_seq | is.na(stop_id)) %>%
 #  select(colnames(all_results))   # restore only original columns
+
+# Add cycle time for each route to check duration
+cycle_time <- all_results %>%
+  group_by(route_id, vehicle_id, date, merge_group) %>%
+  summarise(
+    cycle_duration = sum(time_diff, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  filter(cycle_duration > 0) %>%
+  filter(!date %in% c("2025-04-23", "2025-04-25", "2025-04-28", 
+                      "2025-04-29", "2025-04-30", "2025-05-02",
+                      "2025-05-05", "2025-05-06", "2025-05-07",
+                      "2025-05-08", "2025-05-09", "2025-06-04")) # Rapid KL
+#  filter(!date %in% c("2025-04-15", "2025-04-16", "2025-04-17", 
+#                      "2025-04-18", "2025-04-21", "2025-04-22",
+#                      "2025-04-23", "2025-04-25", "2025-04-28",
+#                      "2025-04-29", "2025-04-30", "2025-05-02",
+#                      "2025-05-05", "2025-05-06", "2025-05-07",
+#                      "2025-05-08","2025-05-09")) # MRT
 
 # Get all unique route IDs
 route_ids <- unique(all_results$route_id)
