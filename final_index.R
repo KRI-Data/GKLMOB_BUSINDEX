@@ -601,6 +601,8 @@ reg_dt <- reg_dt_train_test %>%
   ) %>%
   dplyr::select(date, route_id,n,total_schedule_duration, x1, x2, I, log_x1, x2_sq, log_I)
 
+# Random Holdout Validation
+
 set.seed(123)  # For reproducibility
 
 # Shuffle and assign row indices
@@ -640,6 +642,43 @@ ggplot(test_reg, aes(x = I, y = I_hat)) +
     y = "Predicted Î"
   ) +
   theme_minimal()
+
+#------ Temporal Holdout Validation ----------------#
+train_reg <- reg_dt %>%
+  filter(month(date) %in% c(4, 5))
+
+test_reg <- reg_dt %>%
+  filter(month(date) == 6)
+
+reg_model <- lm(log_I ~ log_x1 + x2_sq + x2, data = train_reg)
+mrt_model <- reg_model
+summary(reg_model)
+par(mfrow = c(2, 2))  # 2 rows, 2 columns
+plot(reg_model)
+
+stargazer(reg_model,
+  type = "latex",
+  out = "Output/Result/Temporal_Regression_Cummulative_MRT_Feeder.tex",
+  dep.var.labels = "$\\log(f(OTP, \\tilde{r}_{\\mathrm{MAE}}))$",
+  covariate.labels = c("$\\log(OTP)$", 
+                       "$\\tilde{r}_{\\mathrm{MAE}}^{2}$", 
+                       "$\\tilde{r}_{\\mathrm{MAE}}$"),
+  escape = FALSE)
+
+# Predict log_I and I on test data
+test_reg <- test_reg %>%
+  mutate(log_I_hat = predict(reg_model, newdata = test_reg),
+         I_hat = exp(log_I_hat)
+  )
+
+# Predicted log_I vs Actual log_I
+ggplot(test_reg, aes(x = log_I, y = log_I_hat)) +
+  geom_point(alpha = 0.5) +
+  geom_abline(slope = 1, intercept = 0, color = "red", linetype = "dashed") +
+  labs(title = "Predicted vs Actual (Test Set)", x = "Actual log_I", y = "Predicted log_I") +
+  theme_minimal()
+
+#---------------------------------#
 
 library(Metrics)
 
