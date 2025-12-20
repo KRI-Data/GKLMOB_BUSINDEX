@@ -19,7 +19,7 @@ generate_augmented_schedule <- function(operator) {
 
   # Load static GTFS data
   routes <- fread(routes_path, sep = ",")
-  stop <- fread(stops_path, sep = ",")
+  stops <- fread(stops_path, sep = ",")
   stop_times <- fread(stop_times_path, sep = ",")
 
   if (operator == "Rapid KL") {
@@ -222,7 +222,7 @@ generate_augmented_schedule <- function(operator) {
     return(final_summary)
   }
 
-  trip_summary_table(setDT(select_trip_summary(trip_durations)))
+  trip_summary_table <- setDT(select_trip_summary(trip_durations))
 
   # Filter stop_times using keys from trip_summary_table
   filtered_stop_times <- stop_times[trip_summary_table, on = .(route_id, trip_index), nomatch = 0]
@@ -243,6 +243,13 @@ generate_augmented_schedule <- function(operator) {
   message("✅ Augmented schedule generated for: ", operator)
 
 }
+
+# Augmenting Rapid KL schedule
+generate_augmented_schedule("Rapid KL")
+
+# Augmenting MRT Feeder schedule
+generate_augmented_schedule("MRT Feeder")
+
 # Load static GTFS data
 routes <- fread('GTFS/GTFS_S/Rapid KL/routes.txt', sep = ",")
 stops <- fread('GTFS/GTFS_S/Rapid KL/stops.txt', sep = ",")
