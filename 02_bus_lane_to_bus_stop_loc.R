@@ -8,6 +8,19 @@ library(data.table)
 library(dplyr)
 library(tidyr)
 
+# Main function
+generate_bus_route_to_bus_lane <- function(operator) {
+
+  # Path 
+  base_path <- file.path("GTFS", "GTFS_S", operator)
+
+  stop_times_path <- file.path(base_path, "stop_times.txt")
+
+  # Load static GTFS data
+  stop_times <- fread(stop_times_path, sep = ",")
+  
+}
+
 # Read data
 stop_times <- fread("GTFS/GTFS_S/Rapid KL/stop_times.txt")
 
