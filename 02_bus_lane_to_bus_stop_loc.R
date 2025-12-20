@@ -1,3 +1,9 @@
+# Install libraries
+install.packages("data.table")
+install.packages("dplyr")
+install.packages("tidyr")
+
+# Load libraries
 library(data.table)
 library(dplyr)
 library(tidyr)
