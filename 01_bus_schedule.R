@@ -22,6 +22,41 @@ generate_augmented_schedule <- function(operator) {
   stop <- fread(stops_path, sep = ",")
   stop_times <- fread(stop_times_path, sep = ",")
 
+  if (operator == "Rapid KL") {
+
+    # Extract information from trip_id (e.g., "weekend_S4060_S406002_0")
+    stop_times <- stop_times[, c("day_type", "route_id", "trip_id", "trip_index") := tstrsplit(trip_id, "_")] # Split trip id into several columns.
+
+    # Join stop name and coordinates 
+    stop_times <- stop_times %>%
+      left_join(stops %>% select(stop_id, stop_name, stop_lat, stop_lon), by = "stop_id") %>% # Retrieve bus stop information as only stop id are in stop_times.
+      filter(day_type == "weekday") %>%
+      select(route_id, stop_name, stop_id, stop_lat, stop_lon, stop_sequence, arrival_time, trip_index) # Retrieve needed column
+
+  } else {
+
+    # MRT Feeder
+    # Load trips.txt as it already uniquely identifies a trip
+    trips_path <- file.path(base_path, "trips.txt")
+    trips <- fread(trips_path, sep = ",")
+
+    # Extract route_id from trips using trip_id
+    stop_times <- stop_times %>%
+      left_join(trips %>% select(route_id, trip_id), by = "trip_id")
+
+    # Extract stop_id from routes using route_id
+    stop_times <- stop_times %>%
+      left_join(routes %>% select(route_id, route_long_name), by = "route_id") %>%
+      select(route_long_name, route_id, trip_id, arrival_time, departure_time, stop_id, stop_sequence, stop_headsign)
+    
+    # Extract needed information of bus stop from stops using stops_id
+    stop_times <- stop_times %>%
+      left_join(stops, by = "stop_id") %>%
+      select(route_long_name, route_id, trip_id, stop_sequence, stop_code, stop_name, stop_id, stop_lat, stop_lon, arrival_time) %>%
+      rename(trip_index = trip_id )
+
+  }
+
 }
 # Load static GTFS data
 routes <- fread('GTFS/GTFS_S/Rapid KL/routes.txt', sep = ",")
