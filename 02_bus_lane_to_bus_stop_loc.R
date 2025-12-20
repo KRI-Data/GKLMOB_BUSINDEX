@@ -65,6 +65,10 @@ generate_bus_route_to_bus_lane <- function(operator) {
     routes <- fread(routes_path, sep = ",")
     trips <- fread(trips_path, sep = ",")
 
+    # Identify route id
+    stop_times <- stop_times %>%
+      left_join(trips %>% select(route_id, trip_id), by = "trip_id")
+
     # Identify route id 
     stop_times <- stop_times %>%
       left_join(routes %>% select(route_id, route_long_name), by = "route_id") %>%
@@ -79,12 +83,15 @@ generate_bus_route_to_bus_lane <- function(operator) {
     # Output file path
     output_file <- file.path(base_path, "bus route to bus lane MRT Feeder.csv")
   }
-  
+
   # Ensure directory exists and write CSV
   dir.create(base_path, showWarnings = FALSE, recursive = TRUE)
   fwrite(final_trips, output_file)
   message("Output saved to: ", output_file)
 }
+
+generate_bus_route_to_bus_lane("Rapid KL")
+#generate_bus_route_to_bus_lane("MRT Feeder")
 
 # Read data
 stop_times <- fread("GTFS/GTFS_S/Rapid KL/stop_times.txt")
