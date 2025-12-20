@@ -7,6 +7,22 @@ library(lubridate)
 library(dplyr)
 library(tidyr)
 
+# Main function
+generate_augmented_schedule <- function(operator) {
+
+  # Path
+  base_path <- file.path("GTFS", "GTFS_S", operator)
+
+  routes_path <- file.path(base_path, "routes.txt")
+  stops_path <- file.path(base_path, "stops.txt")
+  stop_times_path <- file.path(base_path, "stop_times.txt")
+
+  # Load static GTFS data
+  routes <- fread(routes_path, sep = ",")
+  stop <- fread(stops_path, sep = ",")
+  stop_times <- fread(stop_times_path, sep = ",")
+
+}
 # Load static GTFS data
 routes <- fread('GTFS/GTFS_S/Rapid KL/routes.txt', sep = ",")
 stops <- fread('GTFS/GTFS_S/Rapid KL/stops.txt', sep = ",")
