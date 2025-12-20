@@ -1,10 +1,11 @@
+# Install libraries 
+install.packages("data.table", "lubridate", "dplyr", "tidyr")
+
+# Load libraries
 library(data.table)
 library(lubridate)
 library(dplyr)
 library(tidyr)
-
-# Define operator
-
 
 # Load static GTFS data
 routes <- fread('GTFS/GTFS_S/Rapid KL/routes.txt', sep = ",")
