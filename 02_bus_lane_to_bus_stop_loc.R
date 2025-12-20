@@ -24,6 +24,7 @@ generate_bus_route_to_bus_lane <- function(operator) {
   if (operator == "Rapid KL") {
 
     # Split trip_id into parts
+    # Extract information from trip_id (e.g., "weekend_S4060_S406002_0")
     stop_times <- stop_times %>%
       separate(trip_id, into = c("day_type", "route_id", "trip_suffix", "index"), sep = "_", remove = FALSE)
 
@@ -58,6 +59,7 @@ generate_bus_route_to_bus_lane <- function(operator) {
 
     # MRT Feeder
     # Additional GTFS static path
+    # Load trips.txt as it already uniquely identifies a trip
     routes_path <- file.path(base_path, "routes.txt")
     trips_path <- file.path(base_path, "trips.txt")
 
