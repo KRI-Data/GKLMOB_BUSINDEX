@@ -91,4 +91,4 @@ generate_bus_route_to_bus_lane <- function(operator) {
 }
 
 generate_bus_route_to_bus_lane("Rapid KL")
-#generate_bus_route_to_bus_lane("MRT Feeder")
+generate_bus_route_to_bus_lane("MRT Feeder")
