@@ -107,7 +107,30 @@ generate_augmented_schedule <- function(operator) {
       )
   }
 
-  
+  # Compute trip durations and assign normalised_trip
+  trip_durations <- stop_times %>%
+    group_by(route_id, trip_index) %>%
+    summarise(
+      start_time = min(arrival_time, na.rm = TRUE),
+      end_time = max(arrival_time, na.rm = TRUE),
+      trip_duration_sec = as.numeric(difftime(end_time, start_time, units = "secs")),
+      .groups = "drop"
+    ) %>%
+    arrange(route_id, start_time) %>%
+    group_by(route_id) %>%
+    ungroup()
+
+  # Classify peak group
+  trip_durations <- trip_durations %>%
+    mutate(
+      hour = hour(start_time),
+      peak_group = case_when(
+        hour >= 6 & hour <= 9 ~ "1",      # Morning Peak
+        hour >= 17 & hour <= 20 ~ "2",    # Evening Peak
+        TRUE ~ "3"                       # Non-Peak
+      )
+    ) %>%
+    select(-hour)
 }
 # Load static GTFS data
 routes <- fread('GTFS/GTFS_S/Rapid KL/routes.txt', sep = ",")
