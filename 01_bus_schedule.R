@@ -87,6 +87,27 @@ generate_augmented_schedule <- function(operator) {
     ungroup()
 
   stop_times <- setDT(stop_times)
+
+  if (operator == "Rapid KL") {
+    
+    # Ensure trip_id is integer and arrival_time is POSIXct 
+    stop_times <- stop_times %>%
+      mutate(
+        arrival_time = as.POSIXct(arrival_time, format = "%H:%M:%S", tz = "UTC"),
+        trip_index = as.integer(trip_index)
+      )
+
+  } else {
+
+    # MRT Feeder
+    # Ensure arrival_time is POSIXct
+    stop_times <- stop_times %>%
+      mutate(
+        arrival_time = as.POSIXct(arrival_time, format = "%H:%M:%S", tz = "UTC")
+      )
+  }
+
+  
 }
 # Load static GTFS data
 routes <- fread('GTFS/GTFS_S/Rapid KL/routes.txt', sep = ",")
