@@ -131,6 +131,96 @@ generate_augmented_schedule <- function(operator) {
       )
     ) %>%
     select(-hour)
+
+  # Trip selection logic
+  select_trip_summary <- function(data) {
+    result_list <- list()
+  
+    for (route in unique(data$route_id)) {
+      route_data <- data %>% filter(route_id == route)
+    
+      # Prepare list for peak groups: "3" = Non-Peak, "1" = Morning, "2" = Evening
+      peak_groups_data <- list()
+      for (pg in c("3", "1", "2")) {
+        subset_pg <- route_data %>% filter(peak_group == pg)
+        if (nrow(subset_pg) == 0) {
+          peak_groups_data[[pg]] <- NULL
+        } else {
+          subset_pg <- subset_pg %>% arrange(trip_duration_sec)
+          n <- nrow(subset_pg)
+        
+          if (n == 1) {
+            peak_groups_data[[pg]] <- subset_pg
+          } else if (n == 2) {
+            peak_groups_data[[pg]] <- subset_pg[which.max(subset_pg$trip_duration_sec), ]
+          } else {
+            mid <- ceiling(n / 2)
+            idx <- mid + (n %% 2 == 0) # +1 if even number of rows
+            peak_groups_data[[pg]] <- subset_pg[idx, , drop = FALSE]
+          }
+        }
+      }
+    
+      # Fill missing peak groups from others or non-peak, preserving peak_group label
+      if (is.null(peak_groups_data[["1"]])) {
+        peak_groups_data[["1"]] <- peak_groups_data[["2"]] %||% peak_groups_data[["3"]]
+        if (!is.null(peak_groups_data[["1"]])) {
+          peak_groups_data[["1"]]$peak_group <- "1"
+        }
+      }
+      if (is.null(peak_groups_data[["2"]])) {
+        peak_groups_data[["2"]] <- peak_groups_data[["1"]] %||% peak_groups_data[["3"]]
+        if (!is.null(peak_groups_data[["2"]])) {
+          peak_groups_data[["2"]]$peak_group <- "2"
+        }
+      }
+      if (is.null(peak_groups_data[["3"]])) {
+        peak_groups_data[["3"]] <- peak_groups_data[["1"]] %||% peak_groups_data[["2"]]
+        if (!is.null(peak_groups_data[["3"]])) {
+          peak_groups_data[["3"]]$peak_group <- "3"
+        }
+      }
+    
+      # Duration-based replacement only if all peak groups exist
+      if (!is.null(peak_groups_data[["1"]]) && 
+          !is.null(peak_groups_data[["2"]]) && 
+          !is.null(peak_groups_data[["3"]])) {
+      
+        non_peak_duration <- peak_groups_data[["3"]]$trip_duration_sec
+        morning_duration <- peak_groups_data[["1"]]$trip_duration_sec
+        evening_duration <- peak_groups_data[["2"]]$trip_duration_sec
+      
+        # Replace morning peak if shorter than non-peak
+        if (morning_duration < non_peak_duration) {
+          if (evening_duration >= non_peak_duration) {
+            peak_groups_data[["1"]] <- peak_groups_data[["2"]]
+            peak_groups_data[["1"]]$peak_group <- "1"
+          } else {
+            peak_groups_data[["1"]] <- peak_groups_data[["3"]]
+            peak_groups_data[["1"]]$peak_group <- "1"
+          }
+        }
+      
+        # Replace evening peak if shorter than non-peak
+        if (evening_duration < non_peak_duration) {
+          if (morning_duration >= non_peak_duration) {
+            peak_groups_data[["2"]] <- peak_groups_data[["1"]]
+            peak_groups_data[["2"]]$peak_group <- "2"
+          } else {
+            peak_groups_data[["2"]] <- peak_groups_data[["3"]]
+            peak_groups_data[["2"]]$peak_group <- "2"
+          }
+        }
+      }
+    
+      # Combine summaries for this route
+      route_summary <- bind_rows(peak_groups_data)
+      result_list[[route]] <- route_summary
+    }
+  
+    final_summary <- bind_rows(result_list)
+    return(final_summary)
+  }
 }
 # Load static GTFS data
 routes <- fread('GTFS/GTFS_S/Rapid KL/routes.txt', sep = ",")
