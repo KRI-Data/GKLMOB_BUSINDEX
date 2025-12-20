@@ -79,8 +79,11 @@ generate_bus_route_to_bus_lane <- function(operator) {
     # Output file path
     output_file <- file.path(base_path, "bus route to bus lane MRT Feeder.csv")
   }
-
   
+  # Ensure directory exists and write CSV
+  dir.create(base_path, showWarnings = FALSE, recursive = TRUE)
+  fwrite(final_trips, output_file)
+  message("Output saved to: ", output_file)
 }
 
 # Read data
