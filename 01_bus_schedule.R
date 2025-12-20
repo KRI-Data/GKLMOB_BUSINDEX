@@ -1,5 +1,8 @@
 # Install libraries 
-install.packages("data.table", "lubridate", "dplyr", "tidyr")
+install.packages("data.table")
+install.packages("lubridate")
+install.packages("dplyr")
+install.packages("tidyr")
 
 # Load libraries
 library(data.table)
