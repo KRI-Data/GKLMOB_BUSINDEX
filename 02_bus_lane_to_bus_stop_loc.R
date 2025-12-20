@@ -15,10 +15,11 @@ generate_bus_route_to_bus_lane <- function(operator) {
   base_path <- file.path("GTFS", "GTFS_S", operator)
 
   stop_times_path <- file.path(base_path, "stop_times.txt")
-  stops <- file.path(base_path, "stops.txt")
+  stops_path <- file.path(base_path, "stops.txt")
 
   # Load static GTFS data
   stop_times <- fread(stop_times_path, sep = ",")
+  stops <- fread(stops_path, sep = ",")
 
   if (operator == "Rapid KL") {
 
@@ -50,7 +51,36 @@ generate_bus_route_to_bus_lane <- function(operator) {
     final_trips <- final_trips %>%
       select(route_id, day_type, stop_id, stop_name, stop_lat, stop_lon, stop_sequence, arrival_time, departure_time)
 
+    # Output file path
+    output_file <- file.path(base_path, "bus route to bus lane Rapid KL.csv")
+
+  } else {
+
+    # MRT Feeder
+    # Additional GTFS static path
+    routes_path <- file.path(base_path, "routes.txt")
+    trips_path <- file.path(base_path, "trips.txt")
+
+    # Load additional GTFS static
+    routes <- fread(routes_path, sep = ",")
+    trips <- fread(trips_path, sep = ",")
+
+    # Identify route id 
+    stop_times <- stop_times %>%
+      left_join(routes %>% select(route_id, route_long_name), by = "route_id") %>%
+      select(route_long_name, route_id, trip_id, arrival_time, departure_time, stop_id, stop_sequence, stop_headsign)
+
+    # Obtain bus stop information
+    final_trips <- stop_times %>%
+      left_join(stops, by = "stop_id") %>%
+      select(route_long_name, route_id, trip_id, stop_sequence, stop_code, stop_name, stop_id, stop_lat, stop_lon, arrival_time) %>%
+      rename(trip_index = trip_id)
+
+    # Output file path
+    output_file <- file.path(base_path, "bus route to bus lane MRT Feeder.csv")
   }
+
+  
 }
 
 # Read data
