@@ -16,6 +16,15 @@ library(tidyr)
 # Main function
 merge_gtfs <- function(operator, processing_date) {
 
+  "
+    This is a function to merge processed data from 03_bus_preprocess with gtfs_static data.
+
+    operator: Rapid KL or MRT Feeder
+    processing_date: YYYY_MM-DD
+
+    returns: matched data of bus arrival on each stop with its information for each cycle and routes.
+  "
+
   # Start timer
   timer_start <- Sys.time()
 
@@ -218,3 +227,9 @@ merge_gtfs <- function(operator, processing_date) {
   message(sprintf("🎉 All routes processed in %s seconds", round(elapsed_time, 2)))
 
 }
+
+# Example (Rapid KL & 2025_06-30)
+merge_gtfs(
+  operator = "Rapid KL",
+  processing_date = "2025_06-30"
+)
