@@ -111,7 +111,73 @@ merge_gtfs <- function(operator, processing_date) {
   output_base_folder <- file.path("Output", "Final Matched Data", operator, file_month)
 
   dir.create(output_base_folder, showWarnings = FALSE, recursive = TRUE)
+
+  # Create a list to track missing routes
+  missing_routes <- data.table(route_id = character())
+
+  for (r in routes) {
   
+    # Set paths
+    processed_file <- file.path(processed_base_folder, r, paste0("route_", r, "_", specified_date, ".csv"))
+  
+    if (!file.exists(processed_file)) {
+      message(paste("⚠️ Processed file not found for route:", r))
+      missing_routes <- rbind(missing_routes, data.table(route_id = r))
+      next
+    }
+  
+    processed.data <- fread(processed_file)
+  
+    # Prepare lookup from processed data
+    processed.lookup <- processed.data[, .(
+      route_id,
+      vehicle_id,
+      shift_id,
+      gps_id = local_min_gps_id, # Rename column for matching
+      stop_id
+    )]
+  
+    # Set keys on Real time GTFS and static GTFS for efficient join.
+    setkey(gtfs_rt, route_id, vehicle_id, shift_id, gps_id)
+    setkey(bus.stop, route_id, stop_id)
+  
+    # Join processed lookup with Real Time GFTS
+    matched.data <- gtfs_rt[processed.lookup, on = .(route_id, vehicle_id, shift_id, gps_id), nomatch = 0]
+  
+    # Join processed lookup with Static GFTS
+    matched.data <- bus.stop[matched.data, on = .(route_id, stop_id)]
+  
+    # Ensure malaysia_time is POSIXct
+    matched.data[, malaysia_time := ymd_hms(malaysia_time)]
+  
+    # Sort by malaysia_time
+    setorder(matched.data, malaysia_time)
+  
+    # Select relevant columns for final output
+    result <- matched.data[, .(
+      route_id,
+      start_time,
+      malaysia_time,
+      vehicle_id,
+      shift_id,
+      stop_id,
+      stop_name,
+      bus_stop_id,
+      gps_id
+    )]
+  
+    # Create output folder for each route
+    route_folder <- file.path(output_base_folder, r)
+    dir.create(route_folder, showWarnings = FALSE)
+  
+    # Save result
+    output_file <- file.path(route_folder, paste0("matched_", r, "_", specified_date, ".csv"))
+    fwrite(result, output_file)
+  
+    # Progress indicator
+    message(paste("✅ Done processing route:", r))
+  }
+
 }
 
 # Start timer
