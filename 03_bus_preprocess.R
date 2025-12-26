@@ -1,5 +1,13 @@
-# Loading libraries
+# Install libraries
+install.packages("data.table")
+install.packages("geosphere")
+install.packages("lubridate")
+install.packages("stringr")
+install.packages("readxl")
+install.packages("dplyr")
+install.packages("tidyr")
 
+# Loading libraries
 library(data.table)
 library(geosphere)
 library(lubridate)
