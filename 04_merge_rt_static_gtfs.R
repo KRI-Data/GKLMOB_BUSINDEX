@@ -1,9 +1,118 @@
+# Install libraries
+install.libraries("data.table")
+install.libraries("geosphere")
+install.libraries("readxl")
+install.libraries("dplyr")
+install.libraries("tidyr")
+
+# Load library
 library(data.table)
 library(geosphere)
 library(lubridate)
 library(readxl)
 library(dplyr)
 library(tidyr)
+
+# Main function
+merge_gtfs <- function(operator, processing_date) {
+
+  # Start timer
+  timer_start <- Sys.time()
+
+  # Extract YYYY_MM from processing_date
+  file_month <- str_extract(processing_date, "^\\d{4}_\\d{2}")
+
+  # GTFS_RT path
+  if (operator == "Rapid KL") {
+
+    gtfs_rt_file <- file.path(
+      "GTFS", "GTFS_RT", operator, file_month,
+      sprintf("bus_positions_%s.csv", processing_date)
+    )
+  
+  } else {
+
+    # MRT Feeder
+    gtfs_rt_file <- file.path(
+      "GTFS", "GTFS_RT", operator, file_month,
+      sprintf("mrt_positions_%s.csv", processing_date)
+    )
+
+  }
+
+  # Load GTFS_RT
+  gtfs_rt <- fread(gtfs_rt_file)
+
+  # Add shift_id and gps_id
+  if (operator == "Rapid KL") {
+    gtfs_rt <- gtfs_rt[, start_time_sec := hour(hms(start_time)) * 3600 +
+                       minute(hms(start_time)) * 60 + second(hms(start_time))]
+    gtfs_rt[, shift_id := 1 + cumsum(start_time_sec != shift(start_time_sec, type = "lag", fill = first(start_time_sec))), 
+            by = .(route_id, vehicle_id)]
+
+    # Add gps_id per vehicle per route
+    gtfs_rt[, gps_id := seq_len(.N), by = .(route_id, vehicle_id, shift_id)]
+
+  } else {
+
+    # MRT Feeder
+    gtfs_rt <- gtfs_rt[
+      order(malaysia_time),
+      `:=`(
+        start_time_sec = as.integer(
+          hour(malaysia_time[1]) * 3600 +
+          minute(malaysia_time[1]) * 60 +
+          second(malaysia_time[1])
+        ),
+        start_time = format(malaysia_time[1], "%H:%M:%S")
+      ),
+      by = .(route_id, trip_id)
+    ]
+
+    gtfs_rt[, shift_id := 1 + cumsum(start_time_sec != shift(start_time_sec, type = "lag", fill = first(start_time_sec))),
+            by = .(route_id, vehicle_id)]
+
+    gtfs_rt[, gps_id := seq_len(.N), by = .(route_id, vehicle_id, shift_id)]
+  }
+
+  # Get all bus stop informations
+  if (operator == "Rapid KL") {
+
+    # Load GTFS_S file
+    bus.stop <- fread('GTFS/GTFS_S/Rapid KL/bus route to bus lane Rapid KL.csv')
+
+    bus.stop <- bus.stop %>%
+      rename(bus_stop_id = stop_id)
+
+  } else {
+
+    # MRT Feeder
+    # Load GTFS_S file
+    bus.stop <- fread('GTFS/GTFS_S/Rapid KL/bus route to bus lane MRT Feeder.csv')
+
+    bus.stop <- bus.stop %>%
+      rename(bus_stop_id = stop_id,
+             route_code = route_id,
+             route_id = route_long_name)
+
+  }
+
+  # Filter to include only stops for routes present in GTFS_RT
+  bus.stop <- bus.stop[route_id %in% gtfs_rt$route_id,
+                       unique(.SD),
+                       by = .(route_id),
+                       .SDcols = c("stop_name", "bus_stop_id", "stop_lat", "stop_lon")]
+  bus.stop[, stop_id := seq_len(.N), by = route_id]
+  bus.stop <- bus.stop %>%
+    select(route_id, stop_name, bus_stop_id, stop_id, stop_lat, stop_lon)
+
+  # Base folder path
+  processed_base_folder <- file.path("Output", "Processed data", operator, file_month)
+  output_base_folder <- file.path("Output", "Final Matched Data", operator, file_month)
+
+  dir.create(output_base_folder, showWarnings = FALSE, recursive = TRUE)
+  
+}
 
 # Start timer
 timer_start <- Sys.time()
