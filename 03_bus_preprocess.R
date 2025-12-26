@@ -35,6 +35,31 @@ bus_preprocess <- function(operator, processing_date) {
 
   message("📂 Loading: ", gtfs_rt_file)
   gtfs_rt <- fread(gtfs_rt_file)
+  gtfs_rt <- as.data.table(gtfs_rt)
+
+  # Metadata summary
+  summary_file <- file.path(
+    "Output", "test", "raw metadata",
+    paste0("raw_metada_", str_replace_all(operator, " ", "_"), "_", file_month, ".csv")
+  )
+
+  gtfs_summary <- data.table(
+    file = basename(gtfs_rt_file),
+    date = processing_date,
+    rows = nrow(gtfs_rt),
+    start_time = min(gtfs_rt$malaysia_time, na.rm = TRUE),
+    end_time = max(gtfs_rt$malaysia_time, na.rm = TRUE),
+    num_routes = uniqueN(gtfs_rt$route_id)
+  )
+
+    if (file.exists(summary_file)) {
+    summary_dt <- rbind(fread(summary_file), gtfs_summary, fill = TRUE)
+  } else {
+    summary_dt <- gtfs_summary
+  }
+
+  dir.create(dirname(summary_file), recursive = TRUE, showWarnings = FALSE)
+  fwrite(summary_dt, summary_file)
 }
 # Start timer
 timer_start <- Sys.time()
