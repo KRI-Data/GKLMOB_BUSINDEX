@@ -112,13 +112,15 @@ merge_gtfs <- function(operator, processing_date) {
 
   dir.create(output_base_folder, showWarnings = FALSE, recursive = TRUE)
 
+  processing_date <- str_replace_all(processing_date, "-", "_")
+
   # Create a list to track missing routes
   missing_routes <- data.table(route_id = character())
 
   for (r in routes) {
   
     # Set paths
-    processed_file <- file.path(processed_base_folder, r, paste0("route_", r, "_", specified_date, ".csv"))
+    processed_file <- file.path(processed_base_folder, r, paste0("route_", r, "_", processing_date, ".csv"))
   
     if (!file.exists(processed_file)) {
       message(paste("⚠️ Processed file not found for route:", r))
@@ -177,6 +179,43 @@ merge_gtfs <- function(operator, processing_date) {
     # Progress indicator
     message(paste("✅ Done processing route:", r))
   }
+
+  if (nrow(missing_routes) > 0) {
+    # Add date column to each missing route
+    missing_routes[, date := specified_date]
+  
+    # Path to the log file
+    log_file <- "Output/test/missing/missing log/missing_routes_log_2025_04_Rapid_KL.csv" # change the operator and month here
+    dir.create(dirname(log_file), showWarnings = FALSE, recursive = TRUE)
+  
+    # Load existing log if it exists
+    if (file.exists(log_file)) {
+      existing_log <- fread(log_file)
+      combined_log <- rbind(existing_log, missing_routes, fill = TRUE)
+    
+      # Remove duplicates based on (route_id, date)
+      combined_log <- unique(combined_log, by = c("route_id", "date"))
+    } else {
+      combined_log <- missing_routes
+    }
+  
+    # Save updated log
+    fwrite(combined_log, log_file)
+  
+    # Print today's missing routes
+    message(sprintf("Updated missing route log for %s:", specified_date))
+    print(missing_routes)
+    cat("Total missing routes today:", nrow(missing_routes), "\n")
+    message(sprintf("Log saved to: %s", log_file))
+  
+  } else {
+    message("All routes processed. No missing files today.")
+  }
+
+  #  Stop timer and report
+  timer_end <- Sys.time()
+  elapsed_time <- timer_end - timer_start
+  message(sprintf("🎉 All routes processed in %s seconds", round(elapsed_time, 2)))
 
 }
 
