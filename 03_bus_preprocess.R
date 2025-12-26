@@ -16,6 +16,26 @@ library(readxl)
 library(dplyr)
 library(tidyr)
 
+bus_preprocess <- function(operator, processing_date) {
+
+  # Start timer
+  timer_start <- Sys.time()
+
+  # Replace - to _ in processing_date
+  processing_date <- str_replace_all(processing_date, "-", "_")
+
+  # Extract YYYY_MM from processing_date
+  file_month <- str_extract(processing_date, "^\\d{4}_\\d{2}")
+
+  # GTFS_RT path
+  gtfs_rt_file <- file.path(
+    "GTFS", "GTFS_RT", operator, file_month, 
+    sprintf("%s.csv", processing_date)
+  )
+
+  message("📂 Loading: ", gtfs_rt_file)
+  gtfs_rt <- fread(gtfs_rt_file)
+}
 # Start timer
 timer_start <- Sys.time()
 
