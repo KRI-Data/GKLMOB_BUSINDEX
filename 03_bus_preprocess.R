@@ -17,7 +17,6 @@ library(dplyr)
 library(tidyr)
 
 # Compute distances function
-
 compute_distance_matrix <- function(gps_data, bus_coords) {
   gps_points <- gps_data[, .(latitude, longitude, gps_id)]
   bus_coords <- bus_coords[, .(stop_lat, stop_lon, stop_id)]
@@ -220,9 +219,6 @@ bus_preprocess <- function(operator, processing_date) {
   # Start timer
   timer_start <- Sys.time()
 
-  # Replace - to _ in processing_date
-  processing_date <- str_replace_all(processing_date, "-", "_")
-
   # Extract YYYY_MM from processing_date
   file_month <- str_extract(processing_date, "^\\d{4}_\\d{2}")
 
@@ -247,6 +243,9 @@ bus_preprocess <- function(operator, processing_date) {
   message("📂 Loading: ", gtfs_rt_file)
   gtfs_rt <- fread(gtfs_rt_file)
   gtfs_rt <- as.data.table(gtfs_rt)
+
+  # Replace - to _ in processing_date
+  processing_date <- str_replace_all(processing_date, "-", "_")
 
   # Metadata summary
   summary_file <- file.path(
@@ -360,7 +359,7 @@ bus_preprocess <- function(operator, processing_date) {
   
     # Save results inside the route folder
     if (nrow(result_dt) > 0) {
-      output_file <- file.path(route_folder, paste0("route_", route, "_", specified_date, ".csv"))
+      output_file <- file.path(route_folder, paste0("route_", route, "_", processing_date, ".csv"))
       fwrite(result_dt, output_file)
       message(sprintf("✅ Saved to: %s\n", output_file))
     } else {
@@ -373,3 +372,8 @@ bus_preprocess <- function(operator, processing_date) {
   elapsed_time <- timer_end - timer_start
   message(sprintf("🎉 All routes processed in %s minutes", round(elapsed_time, 2)))
 }
+
+bus_preprocess(
+  operator = "Rapid KL",
+  processing_date = "2025_06-30"
+)
