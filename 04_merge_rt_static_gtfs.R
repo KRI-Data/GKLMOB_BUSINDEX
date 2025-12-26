@@ -4,6 +4,7 @@ install.packages("geosphere")
 install.packages("readxl")
 install.packages("dplyr")
 install.packages("tidyr")
+install.packages("stringr")
 
 # Load library
 library(data.table)
@@ -12,6 +13,7 @@ library(lubridate)
 library(readxl)
 library(dplyr)
 library(tidyr)
+library(stringr)
 
 # Main function
 merge_gtfs <- function(operator, processing_date) {
@@ -115,6 +117,8 @@ merge_gtfs <- function(operator, processing_date) {
   bus.stop <- bus.stop %>%
     select(route_id, stop_name, bus_stop_id, stop_id, stop_lat, stop_lon)
 
+  routes <- unique(bus.stop$route_id)
+
   # Base folder path
   processed_base_folder <- file.path("Output", "Processed data", operator, file_month)
   output_base_folder <- file.path("Output", "Final Matched Data", operator, file_month)
@@ -182,7 +186,7 @@ merge_gtfs <- function(operator, processing_date) {
     dir.create(route_folder, showWarnings = FALSE)
   
     # Save result
-    output_file <- file.path(route_folder, paste0("matched_", r, "_", specified_date, ".csv"))
+    output_file <- file.path(route_folder, paste0("matched_", r, "_", processing_date, ".csv"))
     fwrite(result, output_file)
   
     # Progress indicator
@@ -191,10 +195,11 @@ merge_gtfs <- function(operator, processing_date) {
 
   if (nrow(missing_routes) > 0) {
     # Add date column to each missing route
-    missing_routes[, date := specified_date]
+    missing_routes[, date := processing_date]
   
     # Path to the log file
-    log_file <- "Output/test/missing/missing log/missing_routes_log_2025_04_Rapid_KL.csv" # change the operator and month here
+    log_file <-  file.path("Output", "test", "missing", "missing log",
+                           paste0("_", operator, "_", file_month,".csv"))
     dir.create(dirname(log_file), showWarnings = FALSE, recursive = TRUE)
   
     # Load existing log if it exists
@@ -212,7 +217,7 @@ merge_gtfs <- function(operator, processing_date) {
     fwrite(combined_log, log_file)
   
     # Print today's missing routes
-    message(sprintf("Updated missing route log for %s:", specified_date))
+    message(sprintf("Updated missing route log for %s:", processing_date))
     print(missing_routes)
     cat("Total missing routes today:", nrow(missing_routes), "\n")
     message(sprintf("Log saved to: %s", log_file))
