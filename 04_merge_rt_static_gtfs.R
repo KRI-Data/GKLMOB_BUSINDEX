@@ -1,9 +1,9 @@
 # Install libraries
-install.libraries("data.table")
-install.libraries("geosphere")
-install.libraries("readxl")
-install.libraries("dplyr")
-install.libraries("tidyr")
+install.packages("data.table")
+install.packages("geosphere")
+install.packages("readxl")
+install.packages("dplyr")
+install.packages("tidyr")
 
 # Load library
 library(data.table)
