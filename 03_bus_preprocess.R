@@ -45,6 +45,60 @@ compute_distance_matrix <- function(gps_data, bus_coords) {
 # Remark: Th function will produce a matrix that shows the distance from the bus to each stop over time. 
 #         Each row represents a time point, and each column represents a bus stop.
 
+# Find best significant local minima function (without last index)
+find_best_significant_local_min <- function(distances, threshold = 250, max_fraction = 0.5) {
+  n <- length(distances) # n is the number of matrix row
+  if (n == 0) return(NA) 
+  
+  distances[is.na(distances)] <- Inf # Replace NA values with Inf to ignore them in min checks
+  cat("\n--- Checking New Column ---\n")
+  cat("All distances:\n")
+  print(round(distances, 2))
+  
+  max_index <- floor(n * max_fraction)  # Limit the search for local minima to a fraction of the data
+  candidates <- integer(0) # Initialise vector to store indices of candidate local minima
+  
+  # Check first row
+  if (n >= 2 && distances[1] <= distances[2] && distances[1] <= threshold) {
+    cat("First row is a candidate: index 1, value:", round(distances[1], 2), "\n")
+    candidates <- c(candidates, 1)
+  }
+  
+  # Middle rows
+  for (i in 2:(min(n - 1, max_index))) {
+    if (
+      distances[i] <= distances[i - 1] &&
+      distances[i] <= distances[i + 1] &&
+      distances[i] <= threshold
+    ) {
+      cat("Found candidate at index", i, "with distance:", round(distances[i], 2), "\n")
+      candidates <- c(candidates, i)
+    }
+  }
+  
+  # Check last row
+  if (n >= 2 && distances[n] <= distances[n - 1] && distances[n] <= threshold) {
+    cat("Last row is a candidate: index", n, "value:", round(distances[n], 2), "\n")
+    candidates <- c(candidates, n)
+  } 
+  
+  # Show all candidate indices and their distances found so far
+  cat("Candidate indices:", paste(candidates, collapse = ", "), "\n")
+  cat("Candidate distances:", paste(round(distances[candidates], 2), collapse = ", "), "\n")
+  
+  # Return the first candidate if any found, else NA
+  if (length(candidates) > 0) {
+    best_index <- candidates[1]
+    cat("Chosen local min index:", best_index, "Distance:", round(distances[best_index], 2), "\n")
+    return(best_index)
+  } else {
+    cat("No valid local min under threshold.\n")
+    return(NA)
+  }
+}
+
+# Remark: The function selects the earliest time index (row) at which the bus is within the proximity threshold of a bus stop.
+
 # Main function
 bus_preprocess <- function(operator, processing_date) {
 
