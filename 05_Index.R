@@ -1,3 +1,12 @@
+# Install libraries
+install.packages("dplyr")
+install.packages("tidyr")
+install.packages("lubridate")
+install.packages("data.table")
+install.packages("stringr")
+install.packages("ggplot")
+install.packages("ggtern")
+
 # Load libraries
 library(dplyr)
 library(tidyr)
@@ -7,22 +16,46 @@ library(stringr)
 library(ggplot2)
 
 # Helper functions
-# Function to detect "bad" cycle based on abnormal stop_id jumps
 is_bad_cycle_fn <- function(stop_ids) {
+
+  "
+    This is a helper function to detect abnormal stop_id jumps between consecutive bus stops
+
+    stop_ids: sequence of each bus stop from first stop
+
+    returns: TRUE if the difference between two stop_ids > 5, otherwise FALSE
+  "
+
   stop_ids <- as.numeric(stop_ids)      # Ensure numeric type
   diffs <- abs(diff(stop_ids))          # Calculate differences between consecutive stop IDs
   any(diffs > 5, na.rm = TRUE)          # If any jump > 5, consider it a bad cycle
 }
 
-# Function to detect "bad" cycle based on abnormal time gaps
 is_bad_time_fn <- function(time_in_between) { 
+
+  "
+    This is a helper function to detect abnormal time gaps between consecutive bus stops
+
+    time_in_between: differences of bus departure time between bus stops
+
+    returns: TRUE if the difference time_in_between > 60 minutes, otherwise FALSE
+  "
+
   time_in_between <- as.numeric(time_in_between)  # Ensure numeric type
   diffs <- abs(diff(time_in_between))             # Calculate differences between time gaps
   any(diffs > 60, na.rm = TRUE)                   # If any time gap > 60 minutes, it's considered bad
 }
 
-# Function to categorise each time into peak/off peak period
 get_peak_group <- function(datetime) {
+
+  "
+    This is a helper function to categorise each cycle according to peak/non-peak hour
+
+    datetime: time
+
+    returns: 1L if its between 06:00:00 and 09:00:00 (morning peak hour), 2L if its between 17:00:00 and 20:00:00 (evening peak hour), otherwise 3L (non-peak hour)
+  "
+
   hour <- lubridate::hour(datetime)   # Extract hour from timestamp
   dplyr::case_when(
     hour >= 6 & hour <= 9  ~ 1L,  # AM Peak
@@ -31,8 +64,16 @@ get_peak_group <- function(datetime) {
   )
 }
 
-# Main processing function
 process_file <- function(file_path, stop_reference) {
+
+  "
+    This is a processing function to prepare and filter data for index
+
+    file_path: Final Matched Data path obtained from 04_merge_rt_static_gtfs.R
+    stop_reference: stop_id column from matched_{route}_{date}.csv
+
+    returns: full_result (filtered data), count (number of normal cycle and cycle with abnormal time gaps and stop jumps)
+  "
   
   # Read the CSV file and prepare the data
   df <- fread(file_path) %>%
