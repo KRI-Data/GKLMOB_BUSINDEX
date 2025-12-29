@@ -213,18 +213,27 @@ process_file <- function(file_path, stop_reference) {
   return(list(result = full_result, counts = counts_df))
 }
 
-filter_data <- function(operator, month) {
+filter_data <- function(operator, months) {
+
+  "
+    This is a function that compile and filter all final matched data for each route of the operator (Rapid KL or MRT Feeder)
+
+    operator: Rapid KL or MRT Feeder
+    months: a vector list of month to be use for index. e.g: c('2025_04', '2025_05', '2025_06')
+
+    returns: all_result (filtered data for each route), all_count (number of normal cycle and cycle with abnormal time gaps and stop jumps for each route)
+  "
 
   # Prepare schedule based on operator
   if (operator == "Rapid KL") {
 
-    schedule <- fread('Augemented Schedule/Augmented Schedule Rapid KL.csv')
+    schedule <- fread('Augmented Schedule/Augmented Schedule Rapid KL.csv')
     schedule <- setDT(schedule)
 
   } else {
 
     # MRT Feeder
-    schedule <- fread('Augemented Schedule/Augmented Schedule MRT Feeder.csv')
+    schedule <- fread('Augmented Schedule/Augmented Schedule MRT Feeder.csv')
     schedule <- setDT(schedule)
 
     # Obtain route information
@@ -356,10 +365,30 @@ filter_data <- function(operator, month) {
     all_results <- all_with_seq %>%
       filter(stop_id < max_seq | is.na(stop_id)) %>%
       select(colnames(all_results)) # restore only original columns
-      
+
   }
 
+  # Save globally
+  all_results <<- all_results
+  all_counts  <<- all_counts
+
 }
+
+incomplete_date <- function(operator) {
+
+  "
+    This is a function to call list of date with incomplete data
+
+    operator : Rapid KL or MRT Feeder
+
+    return: incomplete date (list of date with incomplete data according to operator)
+  "
+
+  file_path <- file.path("Incomplete Data", paste0(str_replace_all(operator, " ", "_", "_date.csv"))
+  incomplete_date <<- fread(file_path)
+  
+}
+
 # Main Execution
 schedule <- fread('Augmented Schedule/Augmented Schedule.csv')
 schedule <- setDT(schedule)
