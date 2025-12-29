@@ -410,7 +410,7 @@ general_summaries <- function() {
       .groups = "drop"
     ) %>%
     filter(cycle_duration > 0) %>%
-    filter(!date %in% incomplete_date)
+    filter(!date %in% incomplete_date$V1)
   
   # Overall median per route (for each day)
   daily_median <- cycle_time %>%
@@ -562,6 +562,81 @@ prepare_index_data <- function() {
   index_data_na <<- full_data %>%
     filter(is.na(schedule_time_diff_best)) %>%
     as.data.table()
+
+}
+
+calculate_index <- function() {
+
+  "
+    This is a function to calculate BPI
+
+    return: index_dt (table consisting BPI result for each route and its component)
+            reg_data (index data use for regression)
+            new_data (index data for latest month)
+  "
+
+  dt <- index_data %>%
+    select(date, route_id, merge_group, stop_name, peak_group,
+      arrival_time, time_diff, schedule_time_diff_best, time_gap) %>%
+    filter(schedule_time_diff_best > 0) %>%
+    mutate(
+      d_i = case_when(
+        time_gap < -1 ~ -1 - time_gap,
+        time_gap > 5 ~ time_gap - 5,
+        time_gap >= -1 & time_gap <= 5 ~ 0
+      ),
+      status = case_when(
+        time_gap < -1 ~ "early",
+        time_gap > 5 ~ "late",
+        time_gap >= -1 & time_gap <= 5 ~ "on time"
+      )
+    )
+
+  dt_summary <- index_data %>%
+    group_by(route_id, date, merge_group) %>%
+    summarise(
+      on_time_count = sum(status == "on time", na.rm = TRUE),
+      late_count    = sum(status == "late", na.rm = TRUE),
+      early_count   = sum(status == "early", na.rm = TRUE),
+      total_schedule_duration = sum(schedule_time_diff_best, na.rm = TRUE), #max for cummulative, sum for relative
+      total_d_i = sum(d_i, na.rm = TRUE),
+      .groups = "drop"
+    ) %>%
+    mutate(
+      d_over_s = total_d_i/total_schedule_duration
+    ) %>%
+    mutate(
+      dominant_status = case_when(
+        on_time_count > late_count & on_time_count > early_count ~ "on time",
+        late_count > early_count & late_count > on_time_count    ~ "late",
+        early_count > late_count & early_count > on_time_count   ~ "early",
+        TRUE ~ "tie"
+      ),
+      overall_status = if_else(dominant_status == "on time", "on_time", "not_on_time")
+    )
+
+  index_dt <<- dt_summary %>%
+    group_by(date, route_id) %>%
+    summarise(
+      n_on_time = sum(on_time_count, na.rm = TRUE),
+      n_late    = sum(late_count, na.rm = TRUE),
+      n_early   = sum(early_count, na.rm = TRUE),
+      mae_ratio = mean(d_over_s, na.rm = TRUE),
+      total_schedule_duration = max(total_schedule_duration, na.rm = TRUE),
+      .groups = "drop"
+    ) %>%
+    mutate(
+      n = n_on_time + n_late + n_early,   # total events
+      otp = n_on_time / n,                # proportion on-time
+      normalised_mae = if_else(mae_ratio >= 1, 1, mae_ratio)
+    ) %>% # to avoid log(0)
+    filter(!date %in% incomplete_date$V1)
+
+  reg_data <<- index_dt %>%
+    filter(date < as.Date("2025-07-01"))
+
+  new_data <<- index_dt %>%
+    filter(date >= as.Date("2025-07-01"))
 
 }
 
