@@ -213,6 +213,35 @@ process_file <- function(file_path, stop_reference) {
   return(list(result = full_result, counts = counts_df))
 }
 
+index <- function(operator, month) {
+
+  # Prepare schedule based on operator
+  if (operator == "Rapid KL") {
+
+    schedule <- fread('Augemented Schedule/Augmented Schedule Rapid KL.csv')
+    schedule <- setDT(schedule)
+
+  } else {
+
+    # MRT Feeder
+    schedule <- fread('Augemented Schedule/Augmented Schedule MRT Feeder.csv')
+    schedule <- setDT(schedule)
+
+    # Obtain route information
+    route <- fread('GTFS/GTFS_S/MRT Feeder/routes.txt')
+
+    schedule <- schedule %>%
+      left_join(route %>% select(route_id, route_long_name), by = 'route_id') %>%
+      select(route_long_name, route_id, trip_index, stop_name, stop_id, stop_lat, stop_lon, stop_sequence,
+             adjusted_stop_sequence, arrival_time, peak_group)
+
+    schedule <- schedule %>%
+      rename(route_code = route_id,
+             route_id = route_long_name)
+    
+  }
+
+}
 # Main Execution
 schedule <- fread('Augmented Schedule/Augmented Schedule.csv')
 schedule <- setDT(schedule)
@@ -350,11 +379,6 @@ schedule <- schedule %>%
 #  filter(stop_id < max_seq | is.na(stop_id)) %>%
 #  select(colnames(all_results))   # restore only original columns
 
-# date with incomplete dataset
-
-rapid_date <- read.csv("Rapid_KL_date.csv", header = FALSE, stringsAsFactors = FALSE)[[1]]
-
-mrt_date <- read.csv("MRT_Feeder_date.csv", header = FALSE, stringsAsFactors = FALSE)[[1]]
 # Add cycle time for each route to check duration
 cycle_time <- all_results %>%
   group_by(route_id, vehicle_id, date, merge_group) %>%
