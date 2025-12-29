@@ -213,7 +213,7 @@ process_file <- function(file_path, stop_reference) {
   return(list(result = full_result, counts = counts_df))
 }
 
-index <- function(operator, month) {
+filter_data <- function(operator, month) {
 
   # Prepare schedule based on operator
   if (operator == "Rapid KL") {
@@ -301,7 +301,64 @@ index <- function(operator, month) {
   # Combine all results and counts
   all_results <- rbindlist(all_results_list, use.names = TRUE, fill = TRUE)
   all_counts <- rbindlist(all_counts_list, use.names = TRUE, fill = TRUE)
-  
+
+  # Schedule adjustments & cleaning
+  if (operator == "Rapid KL") {
+
+    # Fix known stop name/ID issues
+    all_results <- all_results %>%
+      mutate(
+        stop_name = case_when(
+          route_id == "T2220" & stop_name == "WANGSA WALK MALL" ~ "KL747 WANGSA WALK (TIMUR)", # changing name of the bus stop
+          route_id == "S1070" & stop_name == "KJ332 PANGSAPURI SUAKASIH (OPP)" ~ "PANGSAPURI SUAKASIH",
+          route_id == "S1070" & stop_name == "PETRONAS BTHO 2 (OPP)" ~ "PETRONAS BTHO 2",
+          route_id == "S1070" & stop_name == "SMK BTHO 2 (OPP)" ~ "SMK BTHO 2",
+          route_id == "S1070" & stop_name == "SK BTHO 2 (OPP)" ~ "SMK BTHO 2",
+          route_id == "U1710" & stop_name == "MONOREL CHOW KIT" ~ "(M) KL52 MONORAIL CHOWKIT",
+          TRUE ~ stop_name
+          ),
+        bus_stop_id = case_when(
+          route_id == "S1070" & bus_stop_id == 1003180 ~ 1003179, # changing stop id for apartment netizen
+          TRUE ~ bus_stop_id
+      )
+    )
+
+    # Add missing scheduled arrival times manually
+    schedule <- schedule %>%
+      arrange(route_id, peak_group) %>%  # Ensure logical row order
+      group_by(route_id) %>%
+      mutate(
+        arrival_time = case_when(
+          route_id == "T5810" & stop_id == 1005055 & peak_group == 3 ~ lag(arrival_time) + seconds(498), # add time for NA for arrival time
+          route_id == "T5810" & stop_id == 1005057 & peak_group == 3 ~ lag(arrival_time, 2) + seconds(540),
+          route_id == "U2020" & stop_id == 1000895 & peak_group == 3 ~ lag(arrival_time) + seconds(53),
+          route_id == "U2020" & stop_id == 1000141 & peak_group == 3 ~ lag(arrival_time, 2) + seconds(117),
+          route_id == "U2020" & stop_id == 1000880 & peak_group == 3 ~ lag(arrival_time, 3) + seconds(196),
+          route_id == "U2020" & stop_id == 1002132 & peak_group == 3 ~ lag(arrival_time, 4) + seconds(320),
+          TRUE ~ arrival_time
+        )
+      ) %>%
+      ungroup()
+
+  } else {
+
+    # MRT Feeder
+    # Get the max stop_sequence per route_id and peak_group
+    max_stops <- schedule %>%
+      group_by(route_id) %>%
+      summarise(max_seq = max(stop_sequence, na.rm = TRUE), .groups = "drop")
+
+    # Join stop_sequence and peak_group information into all_results
+    all_with_seq <- all_results %>%
+      left_join(max_stops, by = c("route_id"))
+
+    # Keep rows that are strictly before the last scheduled stop
+    all_results <- all_with_seq %>%
+      filter(stop_id < max_seq | is.na(stop_id)) %>%
+      select(colnames(all_results)) # restore only original columns
+      
+  }
+
 }
 # Main Execution
 schedule <- fread('Augmented Schedule/Augmented Schedule.csv')
