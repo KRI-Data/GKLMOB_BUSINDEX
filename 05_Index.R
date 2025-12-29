@@ -371,6 +371,7 @@ filter_data <- function(operator, months) {
   # Save globally
   all_results <<- all_results
   all_counts  <<- all_counts
+  schedule <<- schedule
 
 }
 
@@ -387,6 +388,181 @@ incomplete_date <- function(operator) {
   file_path <- file.path("Incomplete Data", paste0(str_replace_all(operator, " ", "_", "_date.csv"))
   incomplete_date <<- fread(file_path)
   
+}
+
+general_summaries <- function() {
+  
+  "
+    This is a function to summarise bus cycle of the operator based on the all_result obtained previously
+
+    operator: Rapid KL or MRT Feeder
+
+    return: route_median (list of median duration for a bus cycle of each route), 
+            operator_median (median duration for the entire operator), 
+            per_day (number of buses and route per day)
+
+  "
+  
+  cycle_time <- all_results %>%
+    group_by(route_id, vehicle_id, date, merge_group)%>%
+    summarise(
+      cycle_duration = sum(time_diff, na.rm= TRUE),
+      .groups = "drop"
+    ) %>%
+    filter(cycle_duration > 0) %>%
+    filter(!date %in% incomplete_date)
+  
+  # Overall median per route (for each day)
+  daily_median <- cycle_time %>%
+    group_by(route_id, date) %>%
+    summarise(
+      median_cycle_duration = median(cycle_duration, na.rm = TRUE),
+      .groups = "drop"
+    )
+
+  daily_median_per_month_per_route <<- daily_median %>%
+    mutate(month = floor_date(date, unit = "month")) %>%
+    group_by(route_id, month) %>%
+    summarise(
+      median_cycle_duration = median(median_cycle_duration, na.rm = TRUE),
+      .groups = "drop"
+    )
+  
+  # Overall median per route (across all days)
+  route_median <<- daily_median %>%
+    group_by(route_id) %>%
+    summarise(
+      overall_median_cycle = median(median_cycle_duration, na.rm = TRUE),
+      .groups = "drop"
+    )
+  
+  # Overall median (across all routes)
+  operator_median <<- route_median %>%
+    summarise(
+      overall_median_all_routes = median(overall_median_cycle, na.rm = TRUE)
+    )
+  
+  per_day_per_route <- all_results %>%
+    group_by(date, route_id) %>%
+    summarise(
+      n_buses  = n_distinct(vehicle_id),
+      n_cycles = n_distinct(merge_group),
+      .groups = "drop"
+    )
+  
+  # Number of buses and routes per day
+  per_day <<- per_day_per_route %>%
+    group_by(date) %>%
+    summarise(
+      n_routes = n_distinct(route_id),
+      n_buses  = sum(n_buses),
+      .groups = "drop"
+    ) %>%
+    filter(!date %in% incomplete_date$V1)
+  
+}
+
+prepare_index_data <- function() {
+
+  "
+    This is a function to Preprocess filtered final matched data for index.
+
+    return: all_counts (consists of number of bad_cycle, bad_time, normal_cycle, and used cycle for each routes and day)
+            data (preprocessed and filtered data for index calculation)
+            data_na (preprocessed and filtered data that contain NA for test)
+  "
+
+  # Get all unique route IDs
+  route_ids <- unique(all_results$route_id)
+
+  # List to store joined results for all routes
+  all_joined_results <- list()
+
+  # Loop over each route
+  for (r_id in route_ids) {
+    message("Processing route: ", r_id)
+  
+    # Preprocess actual data
+    route_data <- all_results %>%
+      filter(route_id == r_id) %>%
+      mutate(
+        peak_group = as.numeric(get_peak_group(start_time)),
+        row_id = row_number()
+      ) %>%
+      group_by(vehicle_id, route_id, merge_group, date) %>%
+      filter(gps_id == (gps_id), time_diff != 0) %>% # cycle that only have 1 stop will be excluded to avoid confusion on first and last stop.
+      ungroup()
+  
+    # Skip if there's no data
+    if (nrow(route_data) == 0) next
+  
+    # Preprocess schedule
+    route_schedule <- schedule %>%
+      filter(route_id == r_id) %>%
+      group_by(route_id, peak_group) %>%
+      mutate(schedule_time_diff = as.numeric(difftime(arrival_time, lag(arrival_time), units = "mins"))) %>%
+      ungroup()
+  
+    # Match best schedule row for each data row
+    matched_rows <- vector("list", nrow(route_data))
+  
+    for (i in seq_len(nrow(route_data))) {
+      current_row <- route_data[i, ]
+    
+      possible_schedule <- route_schedule %>%
+        filter(peak_group == current_row$peak_group) %>%
+        filter(stop_name == current_row$stop_name | stop_id == current_row$bus_stop_id) %>%
+        mutate(
+          time_gap = current_row$time_diff - schedule_time_diff,
+          row_id = current_row$row_id
+        ) %>%
+        slice_min(time_gap, with_ties = FALSE)
+    
+      matched_rows[[i]] <- possible_schedule
+    }
+  
+    # Combine matched rows and join back to original
+    schedule_matched <- bind_rows(matched_rows)
+  
+    route_joined <- route_data %>%
+      left_join(
+        schedule_matched %>%
+          select(row_id, schedule_time_diff_best = schedule_time_diff, time_gap),
+        by = "row_id"
+      )
+  
+    # Store for later combining
+    all_joined_results[[r_id]] <- route_joined
+  }
+
+  # Combine all routes into one big dataframe
+  final_joined_results <- bind_rows(all_joined_results)
+
+  # Count used cycle for index
+  used_cycle_counts <- final_joined_results %>%
+    group_by(route_id, date) %>%
+    summarise(used_cycle = n_distinct(merge_group), .groups = "drop")
+
+  all_counts <- all_counts %>%
+    mutate(date = ymd(str_replace_all(date, "_", "-"))) %>%
+    left_join(used_cycle_counts, by = c("route_id", "date")) 
+
+  all_counts <<- all_counts %>%
+    select(route_id, date, bad_cycle, bad_time, normal_cycle, used_cycle)
+
+  # Select relevant columns
+  full_data <- final_joined_results %>%
+    select(date, route_id, stop_name, bus_stop_id, peak_group, arrival_time, time_diff, schedule_time_diff_best, time_gap, merge_group)
+
+  # Split based on whether schedule_time_diff_best is NA
+  index_data <<- full_data %>%
+    filter(!is.na(schedule_time_diff_best)) %>%
+    as.data.table()
+
+  index_data_na <<- full_data %>%
+    filter(is.na(schedule_time_diff_best)) %>%
+    as.data.table()
+
 }
 
 # Main Execution
