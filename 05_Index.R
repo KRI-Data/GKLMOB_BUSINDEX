@@ -241,6 +241,67 @@ index <- function(operator, month) {
     
   }
 
+  # Define parent directory 
+  parent_dir <- file.path("Output", "Final Matched Data", operator)
+
+  # Initialise empty lists for results and counts
+  all_results_list <- list()
+  all_counts_list <- list()
+
+  # Loop through each month folder
+  for (month_dir in months) {
+    base_dir <- file.path(parent_dir, month_dir)
+    route_folders <- list.dirs(path = base_dir, full.names = FALSE, recursive = FALSE)
+  
+    for (route in route_folders) {
+      message("Processing ", month_dir, " route: ", route)
+      folder_path <- file.path(base_dir, route)
+    
+      matched_files <- list.files(folder_path, pattern = "^matched_.*\\.csv$", full.names = TRUE)
+    
+      for (file_path in matched_files) {
+        file_name <- basename(file_path)
+        match_info <- str_match(file_name, "^matched_(.+)_(\\d{4}_\\d{2}_\\d{2})\\.csv$")
+      
+        if (is.na(match_info[1, 2]) || is.na(match_info[1, 3])) next
+      
+        route_id <- match_info[1, 2]
+        date_str <- match_info[1, 3]
+      
+        stop_reference <- fread(file_path) %>%
+          distinct(stop_id, stop_name) %>%
+          arrange(stop_id)
+      
+        processed <- tryCatch({
+          process_file(file_path, stop_reference)
+        }, error = function(e) {
+          message("Error processing file ", file_path, ": ", e$message)
+          return(list(result = NULL, counts = NULL))
+        })
+      
+        result_df <- processed$result
+        counts_df <- processed$counts
+      
+        if (is.null(result_df) || nrow(result_df) == 0) next
+      
+        result_df <- setDT(result_df)
+        result_df$route_id <- route_id
+        result_df$date <- as.Date(result_df$arrival_time)
+        all_results_list[[length(all_results_list) + 1]] <- result_df
+      
+        if (!is.null(counts_df)) {
+          counts_df[, route_id := route_id]
+          counts_df[, date := date_str]
+          all_counts_list[[length(all_counts_list) + 1]] <- counts_df
+        }
+      }
+    }
+  }
+
+  # Combine all results and counts
+  all_results <- rbindlist(all_results_list, use.names = TRUE, fill = TRUE)
+  all_counts <- rbindlist(all_counts_list, use.names = TRUE, fill = TRUE)
+  
 }
 # Main Execution
 schedule <- fread('Augmented Schedule/Augmented Schedule.csv')
