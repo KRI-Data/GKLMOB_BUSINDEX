@@ -8,24 +8,6 @@ Using the results obtained from the analysis, both an interactive dashboard and 
 
 ------------------------------------------------------------------------
 
-## Getting Started
-### 1. Install Dependencies
-
-To install Next.js framework, run:
-
-```bash
-npm install
-```
-
-### 2. Run the App
-
-From the project directory, run:
-
-```bash
-npm run dev
-```
-------------------------------------------------------------------------
-
 ## Project Structure
 
 The project is organised as follow:
@@ -35,11 +17,11 @@ GKLMOB-BUS-BUSINDEX/
 ├── Augmented Schedule/         # Schedules augmented from GTFS-S data
 ├── GTFS/                       # All GTFS files for Rapid KL buses and MRT Feeder buses
 ├── Output/                     # Preprocessed data and analysis results
-├── Bus_preprocess.R            # Preprocess bus movement and extract arrival timestamps at each stop
-├── Bus_lane_to_bus_stop.R      # Link each bus route with its corresponding bus stops
-├── Bus_schedule.R              # Generate augmented schedules from GTFS-S
-├── Index.R                     # Construct the Bus Performance Index (BPI) and visualize results
-├── Merge_rt_static_gtfs.R      # Combine real-time preprocessing output with static bus stop information
+├── 03_bus_preprocess.R         # Preprocess bus movement and extract arrival timestamps at each stop
+├── 02_bus_lane_to_bus_stop.R   # Link each bus route with its corresponding bus stops
+├── 01_bus_schedule.R           # Generate augmented schedules from GTFS-S
+├── 05_index.R                  # Construct the Bus Performance Index (BPI) and visualize results
+├── 04_merge_rt_static_gtfs.R   # Combine real-time preprocessing output with static bus stop information
 ├── README.md                   # Project documentation
 └── Test.R                      # Utility script for debugging and validation
 ```
