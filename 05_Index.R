@@ -6,6 +6,7 @@ install.packages("data.table")
 install.packages("stringr")
 install.packages("ggplot")
 install.packages("ggtern")
+install.packages("Metrics")
 
 # Load libraries
 library(dplyr)
@@ -14,6 +15,7 @@ library(lubridate)
 library(data.table)
 library(stringr)
 library(ggplot2)
+library(Metrics)
 
 # Helper functions
 is_bad_cycle_fn <- function(stop_ids) {
@@ -565,14 +567,14 @@ prepare_index_data <- function() {
 
 }
 
-calculate_index <- function() {
+calculate_index_component <- function() {
 
   "
-    This is a function to calculate BPI
+    This is a function to calculate BPI component
 
     return: index_dt (table consisting BPI result for each route and its component)
-            reg_data (index data use for regression)
-            new_data (index data for latest month)
+            reg_data (index component data use for regression)
+            new_data (index component data for latest month)
   "
 
   dt <- index_data %>%
@@ -636,8 +638,119 @@ calculate_index <- function() {
     filter(date < as.Date("2025-07-01"))
 
   new_data <<- index_dt %>%
-    filter(date >= as.Date("2025-07-01"))
+    filter(date >= as.Date("2025-07-01")) %>%
+    mutate(
+      BPI = otp * (1 - normalised_mae)
+    )
 
+}
+
+regression <- function(holdout) {
+
+  "
+    This is a function for regression and validation depending on method
+
+    holdout: Random (Random Holdout Validation: Split data 60/40 randomly) or Temporal (Temporal Holdout Validation: Split data based on month - April and May as train and Jun as test)
+
+    return: reg_model (result of the regression)
+            results (result from validation)
+  "
+
+
+  reg_dt <- reg_data %>%
+    mutate(
+      x1 = otp,
+      x2 = 1- normalised_mae,
+      I = x1 * x2
+    ) %>%
+    filter(I > 0) %>% # to avoid log(0)
+    mutate(
+      log_x1 = log(x1),
+      x2_sq = x2^(2),
+      log_I = log(I)
+    ) %>%
+    dplyr::select(date, route_id,n,total_schedule_duration, x1, x2, I, log_x1, x2_sq, log_I)
+
+  if (holdout == "Random") {
+
+    # Random Holdout Validation
+    set.seed(123)  # For reproducibility
+
+    # Shuffle and assign row indices
+    reg_dt <- reg_dt %>%
+      mutate(row_id = row_number())
+
+    n <- nrow(reg_dt)
+    n_train <- floor(0.6 * n)
+
+    # Sample row indices
+    train_indices <- sample(reg_dt$row_id, n_train)
+    test_indices <- setdiff(reg_dt$row_id, train_indices)
+
+    # Split the data
+    train_reg <- reg_dt %>% filter(row_id %in% train_indices)
+    test_reg  <- reg_dt %>% filter(row_id %in% test_indices)
+
+  } else {
+
+    # Temporal Holdout Validation
+    train_reg <- reg_dt %>%
+      filter(month(date) %in% c(4, 5))
+
+    test_reg <- reg_dt %>%
+      filter(month(date) == 6)
+
+  }
+
+  reg_model <<- lm(log_I ~ log_x1 + x2_sq + x2, data = train_reg)
+  summary(reg_model)
+  par(mfrow = c(2, 2))  # 2 rows, 2 columns
+  plot(reg_model)
+
+  # Predict log_I and I on test data
+  test_reg <- test_reg %>%
+    mutate(log_I_hat = predict(reg_model, newdata = test_reg),
+      I_hat = exp(log_I_hat)
+    )
+
+  # Predicted log_I vs Actual log_I
+  ggplot(test_reg, aes(x = log_I, y = log_I_hat)) +
+    geom_point(alpha = 0.5) +
+    geom_abline(slope = 1, intercept = 0, color = "red", linetype = "dashed") +
+    labs(title = "Predicted vs Actual (Test Set)", x = "Actual log_I", y = "Predicted log_I") +
+    theme_minimal()
+
+  mae(test_reg$log_I, test_reg$log_I_hat)
+  rmse(test_reg$log_I, test_reg$log_I_hat)
+
+  # Remove zero actuals
+  test_nonzero <- test_reg %>% filter(log_I != 0)
+
+  # Now calculate MAPE
+  mape(test_nonzero$log_I, test_nonzero$log_I_hat) * 100
+
+  summary(lm(log_I ~ log_I_hat, data = test_reg))$r.squared
+
+  # Predicted I vs Actual I
+  ggplot(test_reg, aes(x = I, y = I_hat)) +
+    geom_point(alpha = 0.5) +
+    geom_abline(slope = 1, intercept = 0, color = "blue", linetype = "dashed") +
+    labs(
+      title = "Predicted vs Actual Bus Efficiency Index (I)",
+      x = "Actual I",
+      y = "Predicted Î"
+    ) +
+    theme_minimal()
+
+  results <<- data.frame(
+    Metric = c("MAE", "RMSE", "MAPE (%)", "R-squared"),
+    Value = c(
+      mae(test_reg$I, test_reg$I_hat),
+      rmse(test_reg$I, test_reg$I_hat),
+      mape(test_reg$I, test_reg$I_hat) * 100,
+      summary(lm(I ~ I_hat, data = test_reg))$r.squared
+    )
+  )
 }
 
 # Main Execution
