@@ -647,7 +647,7 @@ calculate_index_component <- function() {
 
 }
 
-regression <- function(holdout) {
+regression_and_validation <- function(holdout) {
 
   "
     This is a function for regression and validation depending on method
@@ -755,7 +755,7 @@ regression <- function(holdout) {
   )
 }
 
-representation <- function(dt) {
+monthly_bpi_median <- function(dt) {
   "
     This is a function to compute median BPI on monthly level
 
@@ -967,7 +967,7 @@ zero_I_vs_non_zero_I_graph <- function(operator){
 
 }
 
-Ternary_plot <- function() {
+ternary_plot <- function() {
   dt <- setDT(dt)
   dt <- dt[, month := format(date, "%Y-%m")]
 
@@ -1258,6 +1258,7 @@ incomplete_date("Rapid KL")
 general_summaries()
 prepare_index_data()
 calculate_index_component()
-regression("Random")
+regression_and_validation("Random")
+monthly_bpi_median(reg_dt)
 zero_I_vs_non_zero_I_graph("Rapid KL")
-Ternary_plot()
+ternary_plot()
