@@ -756,7 +756,7 @@ regression_and_validation <- function(holdout) {
   )
 }
 
-monthly_bpi_median <- function(dt) {
+monthly_bpi_median <- function(type = c("reg", "new")) {
   "
     This is a function to compute median BPI on monthly level
 
@@ -765,9 +765,12 @@ monthly_bpi_median <- function(dt) {
     result: 
   "
 
-  if (dt == reg_dt) {
+  type <- match.arg(type)
 
-    route_representation <- reg_dt %>%
+  if (dt == "reg") {
+
+    route_representation <- index_dt %>%
+      filter(date < as.Date("2025-07-01")) %>%
       mutate(
         x1 = otp,
         x2 = 1- normalised_mae
@@ -846,7 +849,8 @@ monthly_bpi_median <- function(dt) {
   } else {
 
     # new_dt
-    route_representation <- new_dt %>%
+    route_representation <- index_dt %>%
+      filter(date < as.Date("2025-07-01")) %>%
       mutate(
         x1 = otp,
         x2 = 1- normalised_mae
