@@ -1039,8 +1039,8 @@ zero_I_vs_non_zero_I_graph <- function(operator){
 }
 
 ternary_plot <- function() {
-  dt <- setDT(dt)
-  dt <- dt[, month := format(date, "%Y-%m")]
+  index_dt <- setDT(index_dt)
+  index_dt <- index_dt[, month := format(date, "%Y-%m")]
 
   # Get all unique dates in order
   all_dates <- sort(unique(index_dt$date))
@@ -1108,18 +1108,18 @@ ternary_plot <- function() {
     daily_totals_df <- as.data.frame(daily_totals)
   
     # Plot ternary plot for routes + daily total
-    p <- ggtern(per_route_df, aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio)) +
+    p <- ggtern(per_route_df, aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio)) +
       # Red shaded area
       geom_polygon(data = low_on_time_region,
-                  aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio),
+                  aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
                   inherit.aes= FALSE, fill = "red", alpha = 0.2, color = NA) +
       # Green shaded area
       geom_polygon(data = high_on_time_region,
-                  aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio),
+                  aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
                   inherit.aes= FALSE, fill = "green", alpha = 0.2, color = NA) +
       geom_point(aes(color = "Route", shape = "Route"), alpha = 0.7, size = 3, show.legend = TRUE) +
       geom_point(data = daily_totals_df,
-                  aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio,
+                  aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio,
                    color = "Daily Summary", shape = "Daily Summary"),
                   size = 4, show.legend = TRUE) +
       scale_color_manual(name = "Type", values = c("Route" = "#004876", "Daily Summary" = "#FF671B")) +
@@ -1127,9 +1127,9 @@ ternary_plot <- function() {
       theme_minimal() +
       labs(
         title = paste("Ternary Plot of Delay Ratios", d),
-        T = "Late",
+        T = "On-Time",
         L = "Early",
-        R = "On-Time"
+        R = "Late"
       ) +
       theme(
         legend.position = "bottom",
@@ -1168,18 +1168,18 @@ ternary_plot <- function() {
   combined_df <- bind_rows(daily_summary_df, overall_ratios)
 
   p_month <- ggtern(combined_df, aes(x = early_freq_ratio,
-                                   y = late_freq_ratio,
-                                   z = on_time_freq_ratio,
+                                   y = on_time_freq_ratio,
+                                   z = late_freq_ratio,
                                    color = type,
                                    shape = type)) +
     # Red shaded area
     geom_polygon(data = low_on_time_region,
-               aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio),
+               aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
                inherit.aes= FALSE, fill = "red", alpha = 0.2, color = NA) +
   
     # Green shaded area
     geom_polygon(data = high_on_time_region,
-               aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio),
+               aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
                inherit.aes= FALSE, fill = "green", alpha = 0.2, color = NA) +
     geom_point(size = 3, alpha = 0.8) +
     scale_shape_manual(
@@ -1195,9 +1195,9 @@ ternary_plot <- function() {
     theme_minimal() +
     labs(
       title = "Ternary Plot of Delay Ratios (Daily vs Overall)",
-      T = "Late",
+      T = "On-Time",
       L = "Early",
-      R = "On-Time"
+      R = "Late"
     ) +
     theme(
       legend.position = "right",
@@ -1279,26 +1279,26 @@ ternary_plot <- function() {
     p_route_ratio <- ggtern() +
       # Red shaded area
       geom_polygon(data = low_on_time_region,
-                 aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio),
+                 aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
                  fill = "red", alpha = 0.2, color = NA) +
     
       # Green shaded area
       geom_polygon(data = high_on_time_region,
-                 aes(x = early_freq_ratio, y = late_freq_ratio, z = on_time_freq_ratio),
+                 aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
                  fill = "green", alpha = 0.2, color = NA) +
 
       geom_point(data = medoid_month,
                aes(x = early_freq_ratio,
-                   y = late_freq_ratio,
-                   z = on_time_freq_ratio,
+                   y = on_time_freq_ratio,
+                   z = late_freq_ratio,
                    color = "Route",
                    shape = "Route"),
                alpha = 0.7,
                size = 3) +
       geom_point(data = overall_point,
                aes(x = early_freq_ratio,
-                   y = late_freq_ratio,
-                   z = on_time_freq_ratio,
+                   y = on_time_freq_ratio,
+                   z = late_freq_ratio,
                    color = "Overall",
                    shape = "Overall"),
                size = 4) +
@@ -1309,9 +1309,9 @@ ternary_plot <- function() {
       theme_minimal() +
       labs(
         title = paste("Ternary Plot of Daily Ratios by Route -", m),
-        T = "Late",
+        T = "On-Time",
         L = "Early",
-        R = "On-Time"
+        R = "Late"
       ) +
       theme(
         legend.position = "right",
