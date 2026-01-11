@@ -580,7 +580,7 @@ calculate_index_component <- function() {
             new_data (index component data for latest month)
   "
 
-  dt <<- index_data %>%
+  dt1 <<- index_data %>%
     select(date, route_id, merge_group, stop_name, peak_group,
       arrival_time, time_diff, schedule_time_diff_best, time_gap) %>%
     filter(schedule_time_diff_best > 0) %>%
@@ -597,7 +597,7 @@ calculate_index_component <- function() {
       )
     )
 
-  dt_summary <- index_data %>%
+  dt_summary <- dt1 %>%
     group_by(route_id, date, merge_group) %>%
     summarise(
       on_time_count = sum(status == "on time", na.rm = TRUE),
