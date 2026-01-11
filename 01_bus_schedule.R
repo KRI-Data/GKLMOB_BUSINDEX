@@ -9,6 +9,7 @@ library(data.table)
 library(lubridate)
 library(dplyr)
 library(tidyr)
+library(rlang)
 
 # Main function
 generate_augmented_schedule <- function(operator) {
