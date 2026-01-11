@@ -18,6 +18,7 @@ library(stringr)
 library(ggplot2)
 library(Metrics)
 library(cluster)
+library(ggtern)
 
 # Helper functions
 is_bad_cycle_fn <- function(stop_ids) {
@@ -389,7 +390,7 @@ incomplete_date <- function(operator) {
     return: incomplete date (list of date with incomplete data according to operator)
   "
 
-  file_path <- file.path("Incomplete Data", paste0(str_replace_all(operator, " ", "_", "_date.csv")))
+  file_path <- file.path("Incomplete Data", paste0(str_replace_all(operator, " ", "_"), "_date.csv"))
   incomplete_date <<- fread(file_path)
   
 }
