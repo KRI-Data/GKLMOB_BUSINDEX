@@ -1,15 +1,35 @@
-# All libaries for this project can be downloaded here
+# 00_requirements.R
 
-install.packages("data.table")
-install.packages("lubridate")
-install.packages("dplyr")
-install.packages("tidyr")
-install.packages("geosphere")
-install.packages("stringr")
-install.packages("readxl")
-install.packages("data.table")
-install.packages("ggplot")
-install.packages("ggtern")
-install.packages("Metrics")
-install.packages("cluster")
-install.packages("rlang")
+required_pkgs <- c(
+  "data.table",
+  "lubridate",
+  "dplyr",
+  "tidyr",
+  "geosphere",
+  "stringr",
+  "readxl",
+  "ggplot2",
+  "ggtern",
+  "Metrics",
+  "cluster",
+  "rlang"
+)
+
+install_if_missing <- function(pkgs) {
+  missing <- pkgs[!pkgs %in% rownames(installed.packages())]
+  if (length(missing)) {
+    message("Installing: ", paste(missing, collapse = ", "))
+    install.packages(missing, dependencies = TRUE)
+  } else {
+    message("All required packages already installed.")
+  }
+}
+
+load_packages <- function(pkgs) {
+  invisible(lapply(pkgs, function(p) {
+    suppressPackageStartupMessages(library(p, character.only = TRUE))
+  }))
+}
+
+install_if_missing(required_pkgs)
+load_packages(required_pkgs)
