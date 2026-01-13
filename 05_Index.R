@@ -756,18 +756,18 @@ regression_and_validation <- function(holdout) {
   )
 }
 
-monthly_bpi_median <- function(type = c("reg", "new")) {
+monthly_bpi_median <- function(dt, type = c("reg", "new")) {
   "
     This is a function to compute median BPI on monthly level
 
-    dt: reg_dt (for 2025-04 to 2025-06) or new_dt (2025-07 and onwards)
+    dt: reg_dt (for 2025-04 to 2025-06) or new_data (2025-07 and onwards)
 
     result: 
   "
 
   type <- match.arg(type)
 
-  if (dt == "reg") {
+  if (type == "reg") {
 
     route_representation <- index_dt %>%
       filter(date < as.Date("2025-07-01")) %>%
@@ -784,17 +784,17 @@ monthly_bpi_median <- function(type = c("reg", "new")) {
       ) %>%
       mutate(
         across(c(x1, x2, log_x1, x2_sq, mae_ratio),
-              ~ ifelse(is.na(.), NA, round(., 4)))
+               ~ ifelse(is.na(.), NA, round(., 4)))
       )
 
     route_representation <- route_representation %>%
       mutate(
         log_I_hat = ifelse(x1 == 0 | x2 == 0, NA,
-                        predict(reg_model, newdata = .))
+                           predict(reg_model, newdata = .))
       ) %>%
       mutate(
         across(c(log_I_hat),
-              ~ ifelse(is.na(.), NA, round(., 4)))
+               ~ ifelse(is.na(.), NA, round(., 4)))
       )
 
     route_representation <- route_representation %>%
@@ -803,7 +803,7 @@ monthly_bpi_median <- function(type = c("reg", "new")) {
       ) %>%
       mutate(
         across(c(I_hat),
-              ~ ifelse(is.na(.), NA, round(., 4)))
+               ~ ifelse(is.na(.), NA, round(., 4)))
       )
 
     # Add month column first
@@ -836,8 +836,8 @@ monthly_bpi_median <- function(type = c("reg", "new")) {
       left_join(
         monthly_route_sd_mae_ratio %>%
           select(route_id, month, sd_mae_ratio),
-          by = c("route_id", "month")
-        )
+        by = c("route_id", "month")
+      )
 
     medoid_by_route_month <<- medoid_by_route_month %>%
       select(route_id, total_schedule_duration, date, month, n, n_on_time, n_early, n_late, x1, log_x1, mae_ratio, sd_mae_ratio, x2, log_I_hat, I_hat) %>%
@@ -849,8 +849,8 @@ monthly_bpi_median <- function(type = c("reg", "new")) {
   } else {
 
     # new_dt
-    route_representation <- index_dt %>%
-      filter(date < as.Date("2025-07-01")) %>%
+    route_representation <- index_data %>%
+      filter(date >= as.Date("2025-07-01")) %>%
       mutate(
         x1 = otp,
         x2 = 1- normalised_mae
@@ -892,8 +892,8 @@ monthly_bpi_median <- function(type = c("reg", "new")) {
       left_join(
         monthly_route_sd_mae_ratio %>%
           select(route_id, month, sd_mae_ratio),
-          by = c("route_id", "month")
-        )
+        by = c("route_id", "month")
+      )
 
     medoid_by_route_month_new <<- medoid_by_route_month %>%
       select(route_id, total_schedule_duration, date, month, n, n_on_time, n_early, n_late, x1, log_x1, mae_ratio, sd_mae_ratio, x2, log_I_hat, I_hat) %>%
@@ -1330,6 +1330,6 @@ general_summaries()
 prepare_index_data()
 calculate_index_component()
 regression_and_validation("Random")
-monthly_bpi_median(reg_dt)
+monthly_bpi_median(index_dt, type = "reg")
 zero_I_vs_non_zero_I_graph("Rapid KL")
 ternary_plot()
