@@ -762,6 +762,9 @@ monthly_bpi_median <- function(dt, type = c("reg", "new")) {
 
     dt: reg_dt (for 2025-04 to 2025-06) or new_data (2025-07 and onwards)
 
+    the BPI datasets are separated to reg_dt and new_data as the reg_dt are using the coefficient obtained in regression
+    while the new_dt are using the functional form (BPI = OTP (1 - normalised_rmae )
+
     result: 
   "
 
