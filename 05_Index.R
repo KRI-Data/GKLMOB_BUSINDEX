@@ -756,18 +756,21 @@ regression_and_validation <- function(holdout) {
   )
 }
 
-monthly_bpi_median <- function(type = c("reg", "new")) {
+monthly_bpi_median <- function(dt, type = c("reg", "new")) {
   "
     This is a function to compute median BPI on monthly level
 
-    dt: reg_dt (for 2025-04 to 2025-06) or new_dt (2025-07 and onwards)
+    dt: reg_dt (for 2025-04 to 2025-06) or new_data (2025-07 and onwards)
+
+    the BPI datasets are separated to reg_dt and new_data as the reg_dt are using the coefficient obtained in regression
+    while the new_dt are using the functional form (BPI = OTP (1 - normalised_rmae )
 
     result: 
   "
 
   type <- match.arg(type)
 
-  if (dt == "reg") {
+  if (type == "reg") {
 
     route_representation <- index_dt %>%
       filter(date < as.Date("2025-07-01")) %>%
@@ -784,17 +787,17 @@ monthly_bpi_median <- function(type = c("reg", "new")) {
       ) %>%
       mutate(
         across(c(x1, x2, log_x1, x2_sq, mae_ratio),
-              ~ ifelse(is.na(.), NA, round(., 4)))
+               ~ ifelse(is.na(.), NA, round(., 4)))
       )
 
     route_representation <- route_representation %>%
       mutate(
         log_I_hat = ifelse(x1 == 0 | x2 == 0, NA,
-                        predict(reg_model, newdata = .))
+                           predict(reg_model, newdata = .))
       ) %>%
       mutate(
         across(c(log_I_hat),
-              ~ ifelse(is.na(.), NA, round(., 4)))
+               ~ ifelse(is.na(.), NA, round(., 4)))
       )
 
     route_representation <- route_representation %>%
@@ -803,7 +806,7 @@ monthly_bpi_median <- function(type = c("reg", "new")) {
       ) %>%
       mutate(
         across(c(I_hat),
-              ~ ifelse(is.na(.), NA, round(., 4)))
+               ~ ifelse(is.na(.), NA, round(., 4)))
       )
 
     # Add month column first
@@ -836,8 +839,8 @@ monthly_bpi_median <- function(type = c("reg", "new")) {
       left_join(
         monthly_route_sd_mae_ratio %>%
           select(route_id, month, sd_mae_ratio),
-          by = c("route_id", "month")
-        )
+        by = c("route_id", "month")
+      )
 
     medoid_by_route_month <<- medoid_by_route_month %>%
       select(route_id, total_schedule_duration, date, month, n, n_on_time, n_early, n_late, x1, log_x1, mae_ratio, sd_mae_ratio, x2, log_I_hat, I_hat) %>%
@@ -849,8 +852,8 @@ monthly_bpi_median <- function(type = c("reg", "new")) {
   } else {
 
     # new_dt
-    route_representation <- index_dt %>%
-      filter(date < as.Date("2025-07-01")) %>%
+    route_representation <- index_data %>%
+      filter(date >= as.Date("2025-07-01")) %>%
       mutate(
         x1 = otp,
         x2 = 1- normalised_mae
@@ -892,8 +895,8 @@ monthly_bpi_median <- function(type = c("reg", "new")) {
       left_join(
         monthly_route_sd_mae_ratio %>%
           select(route_id, month, sd_mae_ratio),
-          by = c("route_id", "month")
-        )
+        by = c("route_id", "month")
+      )
 
     medoid_by_route_month_new <<- medoid_by_route_month %>%
       select(route_id, total_schedule_duration, date, month, n, n_on_time, n_early, n_late, x1, log_x1, mae_ratio, sd_mae_ratio, x2, log_I_hat, I_hat) %>%
@@ -1067,15 +1070,15 @@ ternary_plot <- function() {
 
   for (i in seq_along(all_dates)) {
     d <- all_dates[i]
-    day_dt <- dt[date == d]
-  
+    day_dt <- index_dt[date == d]
+
     # Summarize counts per route by summing frequencies
     per_route_counts <- day_dt[, .(
       early = sum(n_early, na.rm = TRUE),
       late = sum(n_late, na.rm = TRUE),
       on_time = sum(n_on_time, na.rm = TRUE)
     ), by = route_id]
-  
+
     # Calculate per-route ratios
     per_route_counts[, total := early + late + on_time]
     per_route_counts[, `:=`(
@@ -1083,14 +1086,14 @@ ternary_plot <- function() {
       late_freq_ratio = late / total,
       on_time_freq_ratio = on_time / total
     )]
-  
+
     # Calculate daily total summary (network-wide)
     daily_totals <- day_dt[, .(
       early = sum(n_early, na.rm = TRUE),
       late = sum(n_late, na.rm = TRUE),
       on_time = sum(n_on_time, na.rm = TRUE)
     )]
-  
+
     daily_totals[, total := early + late + on_time]
     daily_totals[, `:=`(
       early_freq_ratio = early / total,
@@ -1099,31 +1102,31 @@ ternary_plot <- function() {
       day_index = i,
       date = d
     )]
-  
+
     # Save daily total summary
     all_summary_points[[i]] <- daily_totals
-  
+
     # Prepare for plotting
     per_route_df <- as.data.frame(per_route_counts)
     daily_totals_df <- as.data.frame(daily_totals)
-  
+
     # Plot ternary plot for routes + daily total
     p <- ggtern(per_route_df, aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio)) +
       # Red shaded area
       geom_polygon(data = low_on_time_region,
-                  aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
-                  inherit.aes= FALSE, fill = "red", alpha = 0.2, color = NA) +
+                   aes(x = early_freq_ratio, y =on_time_freq_ratio , z = late_freq_ratio),
+                   inherit.aes= FALSE, fill = "red", alpha = 0.2, color = NA) +
       # Green shaded area
       geom_polygon(data = high_on_time_region,
-                  aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
-                  inherit.aes= FALSE, fill = "green", alpha = 0.2, color = NA) +
+                   aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
+                   inherit.aes= FALSE, fill = "green", alpha = 0.2, color = NA) +
       geom_point(aes(color = "Route", shape = "Route"), alpha = 0.7, size = 3, show.legend = TRUE) +
       geom_point(data = daily_totals_df,
-                  aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio,
-                   color = "Daily Summary", shape = "Daily Summary"),
-                  size = 4, show.legend = TRUE) +
+                 aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio,
+                     color = "Daily Summary", shape = "Daily Summary"),
+                 size = 4, show.legend = TRUE) +
       scale_color_manual(name = "Type", values = c("Route" = "#004876", "Daily Summary" = "#FF671B")) +
-      scale_shape_manual(name = "Type", values = c("Route" = 16, "Daily Summary" = 8)) +  # circle and star
+      scale_shape_manual(name = "Type", values = c("Route" = 16, "Daily Summary" = 23)) +  # circle and star
       theme_minimal() +
       labs(
         title = paste("Ternary Plot of Delay Ratios", d),
@@ -1135,9 +1138,9 @@ ternary_plot <- function() {
         legend.position = "bottom",
         plot.title = element_text(hjust = 0.5)  # centers the title
       )
-  
+
     print(p)
-  
+
   }
 
   # Combine all_summary_points into one data frame and add 'type'
@@ -1167,24 +1170,24 @@ ternary_plot <- function() {
   # Combine both
   combined_df <- bind_rows(daily_summary_df, overall_ratios)
 
-  p_month <- ggtern(combined_df, aes(x = early_freq_ratio,
-                                   y = on_time_freq_ratio,
-                                   z = late_freq_ratio,
-                                   color = type,
-                                   shape = type)) +
+  p_month <- ggtern(combined_df, aes(x = early_freq_ratio, 
+                                     y = on_time_freq_ratio, 
+                                     z = late_freq_ratio,
+                                     color = type,
+                                     shape = type)) +
     # Red shaded area
     geom_polygon(data = low_on_time_region,
-               aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
-               inherit.aes= FALSE, fill = "red", alpha = 0.2, color = NA) +
-  
+                 aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
+                 inherit.aes= FALSE, fill = "red", alpha = 0.2, color = NA) +
+
     # Green shaded area
     geom_polygon(data = high_on_time_region,
-               aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
-               inherit.aes= FALSE, fill = "green", alpha = 0.2, color = NA) +
+                 aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
+                 inherit.aes= FALSE, fill = "green", alpha = 0.2, color = NA) +
     geom_point(size = 3, alpha = 0.8) +
     scale_shape_manual(
       name = "Type",
-      values = c("Daily" = 16, "Overall" = 8),
+      values = c("Daily" = 16, "Overall" = 23),
       labels = c("Daily", "Overall")
     ) +
     scale_color_manual(
@@ -1208,13 +1211,13 @@ ternary_plot <- function() {
 
   # Prepare data for otp result, otp + mae
   # Compute SD of mae_ratio per route & month
-  mae_sd_by_route_month_OTP <- dt[
+  mae_sd_by_route_month_OTP <- index_dt[
     , .(sd_mae_ratio = sd(mae_ratio, na.rm = TRUE)),
     by = .(route_id, month)
   ]
 
   # Find medoid day based on on_time_freq_ratio per route & month
-  medoid_by_route_month_OTP <- dt[
+  medoid_by_route_month_OTP <- index_dt[
     , .SD[which.min(abs(otp - median(otp, na.rm = TRUE)))],
     by = .(route_id, month)
   ]
@@ -1231,14 +1234,14 @@ ternary_plot <- function() {
   medoid_by_route_month_OTP <- mae_sd_by_route_month_OTP[medoid_by_route_month_OTP, on = .(route_id, month)]
 
   medoid_by_route_month_OTP <- medoid_by_route_month_OTP %>%
-    select(month, route_id, total_schedule_duration, n_on_time, n_early, n_late, otp, mae_ratio, normalised_mae) %>%
+    select(month, route_id, total_schedule_duration, n_on_time, n_early, n_late, otp, mae_ratio, normalised_mae, sd_mae_ratio) %>%
     mutate(
       total = n_on_time + n_early + n_late,
       early_freq_ratio   = n_early / total,
       late_freq_ratio    = n_late / total,
       on_time_freq_ratio = n_on_time / total
     ) %>%
-    select(month, route_id, total_schedule_duration, n_on_time, n_early, n_late, total, early_freq_ratio, late_freq_ratio, on_time_freq_ratio, otp, mae_ratio, normalised_mae, sd_mae_ratio.)
+    select(month, route_id, total_schedule_duration, n_on_time, n_early, n_late, total, early_freq_ratio, late_freq_ratio, on_time_freq_ratio, otp, mae_ratio, normalised_mae, sd_mae_ratio)
 
   # Compute overall total frequencies across all routes
   # Compute total early, late, and on-time counts by route
@@ -1271,41 +1274,37 @@ ternary_plot <- function() {
   # Ternary plot (monthly)
   # Loop over months
   for (m in months_list) {
-  
+
     # Filter medoid points for the month
     medoid_month <- medoid_by_route_month_OTP[month == m]
-  
+
     # Plot
     p_route_ratio <- ggtern() +
       # Red shaded area
       geom_polygon(data = low_on_time_region,
-                 aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
-                 fill = "red", alpha = 0.2, color = NA) +
-    
+                   aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
+                   fill = "red", alpha = 0.2, color = NA) +
+
       # Green shaded area
       geom_polygon(data = high_on_time_region,
-                 aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
-                 fill = "green", alpha = 0.2, color = NA) +
+                   aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio),
+                   fill = "green", alpha = 0.2, color = NA) +
 
       geom_point(data = medoid_month,
-               aes(x = early_freq_ratio,
-                   y = on_time_freq_ratio,
-                   z = late_freq_ratio,
-                   color = "Route",
-                   shape = "Route"),
-               alpha = 0.7,
-               size = 3) +
+                 aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio,
+                     color = "Route",
+                     shape = "Route"),
+                 alpha = 0.7,
+                 size = 3) +
       geom_point(data = overall_point,
-               aes(x = early_freq_ratio,
-                   y = on_time_freq_ratio,
-                   z = late_freq_ratio,
-                   color = "Overall",
-                   shape = "Overall"),
-               size = 4) +
+                 aes(x = early_freq_ratio, y = on_time_freq_ratio, z = late_freq_ratio,
+                     color = "Overall",
+                     shape = "Overall"),
+                 size = 4) +
       scale_color_manual(name = "Type",
-                       values = c("Route" = "#004876", "Overall" = "#FF671B")) +
+                         values = c("Route" = "#004876", "Overall" = "#FF671B")) +
       scale_shape_manual(name = "Type",
-                       values = c("Route" = 16, "Overall" = 8)) +
+                         values = c("Route" = 16, "Overall" = 23)) +
       theme_minimal() +
       labs(
         title = paste("Ternary Plot of Daily Ratios by Route -", m),
@@ -1317,7 +1316,7 @@ ternary_plot <- function() {
         legend.position = "right",
         plot.title = element_text(hjust = 0.5)
       )
-  
+
     print(p_route_ratio)
   }
 
@@ -1330,6 +1329,6 @@ general_summaries()
 prepare_index_data()
 calculate_index_component()
 regression_and_validation("Random")
-monthly_bpi_median(reg_dt)
+monthly_bpi_median(index_dt, type = "reg")
 zero_I_vs_non_zero_I_graph("Rapid KL")
 ternary_plot()
